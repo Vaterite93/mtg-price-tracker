@@ -40,6 +40,16 @@ OLD_PRICES = "old-prices.zip"
 OLD_PRICES_URL = ("https://github.com/Vaterite93/mtg-price-tracker/releases/download/"
                   "old-prices/" + OLD_PRICES)
 
+# What is in a Play Booster, from one MTGJSON file per set. They began with Karlov Manor.
+SET_DIR = "sets"
+PLAY_SINCE = "2024-02-01"
+TCG_BOXES = "https://tcgcsv.com/tcgplayer/1/{}/prices"     # one file per set
+BOX_PRICES = {
+    "cardmarket-guide.json": "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json",
+    "cardkingdom-sealed.json": "https://api.cardkingdom.com/api/sealed_pricelist",
+}
+PLAY_TYPES = {"core", "expansion", "masters", "draft_innovation"}
+
 # Order matters: the website reads price arrays in this order.
 SHOPS = [("cm", "cardmarket", "EUR"), ("tcg", "tcgplayer", "USD"), ("ck", "cardkingdom", "USD")]
 FINISHES = {"normal": "n", "foil": "f", "etched": "e"}
@@ -102,6 +112,52 @@ def download(folder):
             fetch(OLD_PRICES_URL, folder / OLD_PRICES)
         except urllib.error.HTTPError as e:
             print("Building without the older prices:", e)
+    (folder / SET_DIR).mkdir(exist_ok=True)
+    with gzip.open(folder / "SetList.json.gz", "rt", encoding="utf-8") as f:
+        set_list = json.load(f)["data"]
+    for s in set_list:
+        if s.get("type") in PLAY_TYPES and (s.get("releaseDate") or "") >= PLAY_SINCE:
+            name = s["code"] + ".json.gz"
+            try:
+                fetch(MTGJSON + name, folder / SET_DIR / name)
+            except OSError as e:    # the prices matter more than one set's boosters
+                print("No new booster contents for", s["code"], e)
+    download_box_prices(folder)
+
+
+def download_box_prices(folder):
+    """What the boxes cost. A shop that can't be reached is left out of today's build."""
+    files = [(folder / name, url) for name, url in BOX_PRICES.items()]
+    files += [(folder / SET_DIR / f"{b['set']}-tcg.json", TCG_BOXES.format(b["tcg_group"]))
+              for b in read_boosters(folder / SET_DIR) if b["tcg_group"]]
+    for path, url in files:
+        try:
+            fetch(url, path)
+        except OSError as e:
+            print("No box prices from", url, e)
+            path.unlink(missing_ok=True)    # an old price would look like today's
+        time.sleep(.25)     # TCGCSV asks for a pause between downloads
+
+
+def read_box_prices(folder, boosters):
+    """Add what each box costs at each shop, in the shop's own currency, in the order of SHOPS."""
+    def records(path, field):
+        return json.loads(path.read_text(encoding="utf-8"))[field] if path.exists() else []
+    trend = {str(r["idProduct"]): r.get("trend")
+             for r in records(folder / "cardmarket-guide.json", "priceGuides")}
+    retail = {str(r["id"]): r.get("price_retail")
+              for r in records(folder / "cardkingdom-sealed.json", "data")}
+    in_stock = {str(r["id"]): r.get("qty_retail", 0) > 0
+                for r in records(folder / "cardkingdom-sealed.json", "data")}
+    for b in boosters:
+        market = {str(r["productId"]): r.get("marketPrice")
+                  for r in records(folder / SET_DIR / f"{b['set']}-tcg.json", "results")}
+        ids = b.pop("ids")
+        del b["tcg_group"]
+        prices = (trend.get(ids.get("mcmId")), market.get(ids.get("tcgplayerProductId")),
+                  retail.get(ids.get("cardKingdomId")))
+        b["sold_out"] = not in_stock.get(ids.get("cardKingdomId"), True)     # at Card Kingdom
+        b["cost"] = [float(p) if p and float(p) > 0 else None for p in prices]
 
 
 def read_rates(path):
@@ -252,6 +308,69 @@ def read_cards(path, wanted, released):
     return cards
 
 
+def average_pack(booster):
+    """How many of each card a pack has on average, by (uuid, finish)."""
+    # A pack is one of several mixes of sheets, and each sheet gives a number of cards.
+    total = sum(b["weight"] for b in booster["boosters"])
+    picks, cards = {}, {}
+    for b in booster["boosters"]:
+        for sheet, n in b["contents"].items():
+            picks[sheet] = picks.get(sheet, 0) + n * b["weight"] / total
+    for name, n in picks.items():
+        sheet = booster["sheets"][name]
+        weights = sum(sheet["cards"].values())
+        for uuid, weight in sheet["cards"].items():
+            key = uuid, "f" if sheet.get("foil") else "n"
+            cards[key] = cards.get(key, 0) + n * weight / weights
+    return cards
+
+
+def read_boosters(folder):
+    """Each set with Play Boosters: the cards in an average pack, and what is in a box."""
+    found = []
+    for path in sorted(folder.glob("*.json.gz")):
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            data = json.load(f)["data"]
+        packs = data.get("booster") or {}
+        if "play" not in packs:
+            continue
+        products = data.get("sealedProduct") or []
+        box = next((p for p in products
+                    if p.get("category") == "booster_box" and p.get("subtype") == "play"), {})
+        size, topper = 0, {}
+        for part in (box.get("contents") or {}).get("sealed", []):
+            # Some boxes also have one box topper, a pack of its own.
+            if "topper" not in part["name"].lower():
+                size += part["count"]
+            elif "box-topper" in packs:
+                topper = average_pack(packs["box-topper"])
+        found.append({"set": data["code"], "name": data["name"], "date": data.get("releaseDate") or "",
+                      "packs": size, "cards": average_pack(packs["play"]), "topper": topper,
+                      "ids": box.get("identifiers") or {}, "tcg_group": data.get("tcgplayerGroupId")})
+    return found
+
+
+def price_boosters(boosters, keys):
+    """Point the boosters' cards at the cards on the website, and count those without a price."""
+    def match(pack):
+        cards, missing = {}, 0
+        for (uuid, finish), n in pack.items():
+            short = uuid.replace("-", "")[:12] + "-"
+            # An etched card is on a foil sheet, but the shops list it as etched.
+            key = next((short + f for f in (finish, "e") if short + f in keys), None)
+            if key:
+                cards[key] = cards.get(key, 0) + n
+            else:
+                missing += n
+        return [[k, float(f"{n:.5g}")] for k, n in cards.items()], round(missing, 3)
+
+    out = []
+    for b in boosters:
+        cards, missing = match(b["cards"])
+        out.append({**b, "cards": cards, "missing": missing, "topper": match(b["topper"])[0]})
+    return sorted(out, key=lambda b: b["date"], reverse=True)
+
+
 def saved(data_dir, name):
     """One file of the previous build's history. Older builds did not compress it."""
     path = data_dir / "h" / f"{name}.json"
@@ -324,6 +443,10 @@ def build(source, site, min_usd, sample):
     data_dir = site / "data"
     recover(data_dir)
     rates = read_rates(source / "ecb.xml")
+    boosters = read_boosters(source / SET_DIR)
+    read_box_prices(source, boosters)
+    print(f"{len(boosters)} sets with Play Boosters, "
+          f"{sum(any(b['cost']) for b in boosters)} with a box price")
     print("Reading prices", flush=True)
     prices, dropped, latest = read_prices(source / "AllPrices.json.gz", rates, min_usd)
     print(f"{len(prices)} prices to match with cards", flush=True)
@@ -402,6 +525,8 @@ def build(source, site, min_usd, sample):
     }, **compact), encoding="utf-8")
     # In the same order as "cards", and apart from them because most visits don't need it.
     (new / "older.json").write_text(json.dumps(older, **compact), encoding="utf-8")
+    (new / "boosters.json").write_text(
+        json.dumps(price_boosters(boosters, {r[0] for r in rows}), **compact), encoding="utf-8")
     swap(new, data_dir)
     print(f"Wrote {len(rows)} cards to {data_dir}")
 

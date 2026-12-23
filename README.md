@@ -91,6 +91,13 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 - **Who can see a deck:** decks in an account can only be read by the person signed in
   to it, which `firestore.rules` enforces. Decks made without signing in are saved in
   that browser, so anyone using it can see them until they are moved to an account.
+- **Booster boxes:** the average value of the cards in a Play Booster box, for each set since
+  Murders at Karlov Manor. Each card's price is multiplied by how often it is in a pack, using
+  the pack contents and box sizes in MTGJSON's set files. A box topper counts towards the
+  box when it has one. Other kinds of booster are left out.
+- **What a box costs** is Cardmarket's price trend, TCGplayer's market price (through TCGCSV) and
+  Card Kingdom's retail price. Cards under $1 are left out of the value unless the visitor picks
+  every card, because they add up to a lot but are hard to sell. When one can't be downloaded, the box shows no price for that shop that day.
 - **Currency** conversion uses the European Central Bank's daily rate.
 - **Login** uses Google sign-in through Firebase. The watch list and decks are stored
   in Firestore and follow the person to every device where they sign in.
