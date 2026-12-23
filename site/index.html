@@ -565,6 +565,8 @@ function showPage(){
   if(on)drawDecks();
 }
 const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
+let deckSort=store.get('decksort',{by:'',dir:'desc'});
+function sortDeck(by,dir){deckSort={by,dir};store.set('decksort',deckSort);drawDecks()}
 function drawDecks(){
   if(!place||form&&$('decktext'))return;    // keep what is being typed
   const box=$('deckpage'),id=place.slice(6),deck=place==='#decks'?null:decks[id];
@@ -593,17 +595,30 @@ ${all.length?`<ul class="decks">${all.map(([id,d])=>{const v=readDeck(d.text);re
     return;
   }
   const v=readDeck(deck.text),parts=['Commander','Companion','Main deck','Sideboard'].map(p=>[p,v.rows.filter(r=>r.part===p)]).filter(([,r])=>r.length);
+  const{by,dir}=deckSort,sign=dir==='asc'?1:-1,shop=SHOPS.findIndex(([k])=>k===by);
+  // The amounts shown in the row, so four copies count as four.
+  const worth=shop>=0?r=>r.at[shop]&&r.at[shop].v[shop]*r.qty:r=>r.card.lo*r.qty;
+  const order=by==='name'?(a,b)=>sign*collate(a.card.name,b.card.name):(a,b)=>{const x=worth(a),y=worth(b);return x==null?(y==null?0:1):y==null?-1:sign*(x-y)};
+  if(by)for(const[,rows]of parts)rows.sort(order);
+  const head=(k,n)=>`<th${k===by?` aria-sort="${sign>0?'ascending':'descending'}"`:''}><button class="by" data-deckby="${k}">${n}</button></th>`;
+  const pick=(id,label,all,now)=>`<label>${label}<select id="${id}">${all.map(([k,n])=>`<option value="${k}"${k===now?' selected':''}>${n}</option>`).join('')}</select></label>`;
+  const sorting=pick('deckby','Sort by',[['','Deck list'],['best','Cheapest price'],...SHOPS.map(([k,n])=>[k,n+' price']),['name','Name']],by)+(by?pick('deckdir','Order',[['desc','Descending'],['asc','Ascending']],dir):'');
   const cell=(r,i)=>{const c=r.at[i],p=c?.v[i];return`<td data-l="${SHOPS[i][1]}" class="${c?p===r.card.lo?'low':'':'none'}">${c?`<button class="pv" data-open="${esc(c.id)}" title="${esc(version(c))}">${money(p*r.qty)}</button>${r.qty>1?`<span class="sub">${money(p)} each</span>`:''}`:'–'}</td>`};
-  box.innerHTML=`<a class="back" href="#decks">All decks</a><div class="bar"><h2>${esc(deck.name)}</h2><div>${money2}${dropping?`<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>`:`<button class="btn" data-edit>Edit</button><button class="btn" data-askdrop>Delete</button>`}</div></div>
+  box.innerHTML=`<a class="back" href="#decks">All decks</a><div class="bar"><h2>${esc(deck.name)}</h2><div>${sorting}${money2}${dropping?`<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>`:`<button class="btn" data-edit>Edit</button><button class="btn" data-askdrop>Delete</button>`}</div></div>
 <div class="totals"><div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.best)}</b><span class="sub">${count(v.n)}</span></div>${SHOPS.map(([k,n],i)=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:'all cards'}</span></div>`}).join('')}</div>
 ${v.bad.length?`<div class="note" role="status"><p><b>${count(v.bad.length,'line')} not counted.</b> There is no card with a price under ${v.bad.length===1?'this name':'these names'}. Check the spelling.</p><ul>${v.bad.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}
-${parts.map(([p,rows],i)=>`<h3>${p} (${rows.reduce((t,r)=>t+r.qty,0)})</h3><table class="deck"><thead><tr><th>Card</th>${SHOPS.map(([,n])=>`<th>${n}</th>`).join('')}<th>Cheapest</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.qty} × <button class="open" data-open="${esc(r.card.id)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span></td>${SHOPS.map((_,i)=>cell(r,i)).join('')}<td>${money(r.card.lo*r.qty)}</td></tr>`).join('')}</tbody></table>`).join('')}
+${parts.map(([p,rows],i)=>`<h3>${p} (${rows.reduce((t,r)=>t+r.qty,0)})</h3><table class="deck"><thead><tr>${head('name','Card')}${SHOPS.map(([k,n])=>head(k,n)).join('')}${head('best','Cheapest')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.qty} × <button class="open" data-open="${esc(r.card.id)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span></td>${SHOPS.map((_,i)=>cell(r,i)).join('')}<td>${money(r.card.lo*r.qty)}</td></tr>`).join('')}</tbody></table>`).join('')}
 ${v.rows.some(r=>r.any)?'<p class="sub">For cards without a set in your list, each shop shows its own cheapest version, so the shops may show different ones. Press a price to see which.</p>':''}`;
 }
 $('deckpage').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset,id=place.slice(6),redraw=()=>{$('deckpage').innerHTML='';drawDecks()};
   if(d.open)location.hash='c-'+d.open;
+  else if(d.deckby){
+    const n=[...$('deckpage').querySelectorAll('[data-deckby]')].indexOf(b);
+    sortDeck(d.deckby,deckSort.by!==d.deckby?firstDir(d.deckby):deckSort.dir==='asc'?'desc':'asc');
+    $('deckpage').querySelectorAll('[data-deckby]')[n].focus();
+  }
   else if('move' in d)moveDecks();
   else if('signin' in d)$('me').click();
   else if('new' in d){form='new';redraw()}
@@ -613,7 +628,11 @@ $('deckpage').onclick=e=>{
   else if('keepdeck' in d){dropping=false;redraw()}
   else if('drop' in d){dropping=false;saveDeck(id,null);location.hash='decks'}
 };
-$('deckpage').onchange=e=>{if(e.target.id==='deckcur'){$('cur').value=e.target.value;$('cur').onchange();$('deckcur').focus()}};
+$('deckpage').onchange=e=>{
+  if(e.target.id==='deckby'){sortDeck(e.target.value,firstDir(e.target.value));$('deckby').focus()}
+  if(e.target.id==='deckdir'){sortDeck(deckSort.by,e.target.value);$('deckdir').focus()}
+  if(e.target.id==='deckcur'){$('cur').value=e.target.value;$('cur').onchange();$('deckcur').focus()}
+};
 $('deckpage').onsubmit=async e=>{
   e.preventDefault();
   const name=$('deckname').value.trim(),text=$('decktext').value.trim();if(!name||!text)return;
