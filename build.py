@@ -17,8 +17,10 @@ import shutil
 import statistics
 import sys
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 import ijson
@@ -32,6 +34,11 @@ FILES = {
     "SetList.json.gz": MTGJSON + "SetList.json.gz",
     "ecb.xml": ECB,
 }
+
+# Prices from before the site existed, collected once by backfill.py.
+OLD_PRICES = "old-prices.zip"
+OLD_PRICES_URL = ("https://github.com/Vaterite93/mtg-price-tracker/releases/download/"
+                  "old-prices/" + OLD_PRICES)
 
 # Order matters: the website reads price arrays in this order.
 SHOPS = [("cm", "cardmarket", "EUR"), ("tcg", "tcgplayer", "USD"), ("ck", "cardkingdom", "USD")]
@@ -53,11 +60,13 @@ RECENT_DAYS = 30      # keep a card this long after it falls under the minimum
 DAILY_DAYS = 90       # daily history up to here, one point a week before that
 MAX_DAYS = 5 * 365
 
-# Most cards cost very little, so they get a shorter history. This keeps the
-# site under GitHub Pages' 1 GB limit and the build within a normal PC's memory.
+# Most cards cost very little, so they get fewer daily prices. This keeps the
+# build within a normal PC's memory.
 CHEAP_USD = 1         # cheap means under this at every shop
 CHEAP_DAILY_DAYS = 40 # must stay above 33, which the 30-day change needs
-CHEAP_MAX_DAYS = 365
+
+SPANS = [90, 180, 365, 730, 1095]   # long changes, written to older.json
+SPAN_SLACK = 7        # older prices are weekly, so take the closest one this near
 
 # A shop's price is sometimes far off, such as 0.02 at Cardmarket for a $120 card.
 WRONG_SHOP = 10       # drop a price when it is this many times off every other shop
@@ -74,15 +83,24 @@ def day_number(iso):
     return (dt.date.fromisoformat(iso) - EPOCH).days
 
 
+def fetch(url, path):
+    print("Downloading", url, flush=True)
+    part = path.with_name(path.name + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "mtg-price-tracker/1.0"})
+    with urllib.request.urlopen(req, timeout=120) as r, open(part, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+    part.replace(path)
+
+
 def download(folder):
     folder.mkdir(parents=True, exist_ok=True)
     for name, url in FILES.items():
-        print("Downloading", url, flush=True)
-        part = folder / (name + ".part")
-        req = urllib.request.Request(url, headers={"User-Agent": "mtg-price-tracker/1.0"})
-        with urllib.request.urlopen(req, timeout=120) as r, open(part, "wb") as f:
-            shutil.copyfileobj(r, f, 1 << 20)
-        part.replace(folder / name)
+        fetch(url, folder / name)
+    if not (folder / OLD_PRICES).exists():      # these never change
+        try:
+            fetch(OLD_PRICES_URL, folder / OLD_PRICES)
+        except urllib.error.HTTPError as e:
+            print("Building without the older prices:", e)
 
 
 def read_rates(path):
@@ -149,10 +167,10 @@ def thin(shops, latest, rates):
     """The days to keep: every recent one, then one a week."""
     cheap = all(p / rates[c] < CHEAP_USD for s, _, c in SHOPS
                 for d, p in shops.get(s, {}).items() if d > latest - DAILY_DAYS)
-    daily, longest = (CHEAP_DAILY_DAYS, CHEAP_MAX_DAYS) if cheap else (DAILY_DAYS, MAX_DAYS)
+    daily = CHEAP_DAILY_DAYS if cheap else DAILY_DAYS
     out, weeks = [], set()
     for d in sorted(set().union(*shops.values()), reverse=True):
-        if d < latest - longest:
+        if d < latest - MAX_DAYS:
             break
         if d > latest - daily:
             out.append(d)
@@ -233,20 +251,23 @@ def read_cards(path, wanted, released):
     return cards
 
 
-def merge_history(data_dir, items, wrong):
+def saved(data_dir, name):
+    """One file of the previous build's history. Older builds did not compress it."""
+    path = data_dir / "h" / f"{name}.json"
+    if path.with_name(path.name + ".gz").exists():
+        return json.loads(gzip.decompress(path.with_name(path.name + ".gz").read_bytes()))
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def merge(shops, before, wrong):
     """Carry over days that have dropped out of MTGJSON's 90-day window."""
-    for path in (data_dir / "h").glob("*.json"):
-        for key, before in json.loads(path.read_text(encoding="utf-8")).items():
-            shops = items.get(key)
-            if not shops:
-                continue
-            for shop, _, _ in SHOPS:
-                now = shops.setdefault(shop, {})
-                for day, price in zip(before["d"], before.get(shop, [])):
-                    if price is not None and (shop, day) not in wrong[key]:
-                        now.setdefault(day, price)
-                if not now:
-                    del shops[shop]
+    for shop, _, _ in SHOPS:
+        now = shops.setdefault(shop, {})
+        for day, price in zip(before["d"], before.get(shop, [])):
+            if price is not None and (shop, day) not in wrong:
+                now.setdefault(day, price)
+        if not now:
+            del shops[shop]
 
 
 def change(days, latest, span):
@@ -270,6 +291,18 @@ def recover(data_dir):
     old = data_dir.with_name("data.old")
     if old.exists() and not data_dir.exists():
         retry(old.rename, data_dir)
+
+
+def far_change(shops, latest, span):
+    """Average change since a day long ago, over the shops with a price from then."""
+    found = []
+    for days in shops.values():
+        now = at(days, latest)
+        near = [d for d in days if abs(d - (latest - span)) <= SPAN_SLACK]
+        if now and near:
+            then = days[min(near, key=lambda d: abs(d - (latest - span)))]
+            found.append((now / then - 1) * 100)
+    return round(sum(found) / len(found), 1) if found else None
 
 
 def swap(new, data_dir):
@@ -309,6 +342,8 @@ def build(source, site, min_usd, sample):
                 raise SystemExit(f"Two cards share the short id {key}")
             items[key], info[key], wrong[key] = shops, cards[uuid], dropped[uuid, finish]
 
+    del prices      # so that each card's prices are freed once they are written
+
     # Never replace a working site with a broken one.
     for shop, provider, _ in SHOPS:
         n = sum(at(s.get(shop, {}), latest) is not None for s in items.values())
@@ -316,17 +351,22 @@ def build(source, site, min_usd, sample):
         if n == 0 and not sample:
             raise SystemExit(f"No current prices from {provider}; keeping the previous build.")
 
-    merge_history(data_dir, items, wrong)
-
     new = site / "data.new"
     shutil.rmtree(new, ignore_errors=True)
     (new / "h").mkdir(parents=True)
     compact = {"ensure_ascii": False, "separators": (",", ":")}
-    rows = []
+    rows, older = [], {span: [] for span in SPANS}
+    old_prices = zipfile.ZipFile(source / OLD_PRICES) if (source / OLD_PRICES).exists() else None
+    old_names = set(old_prices.namelist()) if old_prices else set()
     for name, keys in itertools.groupby(sorted(items), key=lambda k: k[:3]):
-        shard = {}
+        shard, history = {}, [saved(data_dir, name)]
+        if f"{name}.json" in old_names:
+            history.append(json.loads(old_prices.read(f"{name}.json")))
         for key in keys:
-            shops, c, finish = items[key], info[key], key[-1]
+            shops, c, finish = items.pop(key), info[key], key[-1]
+            for before in history:
+                if key in before:
+                    merge(shops, before[key], wrong[key])
             now = [at(shops.get(s, {}), latest) for s, _, _ in SHOPS]
             if not any(now):
                 continue
@@ -335,6 +375,8 @@ def build(source, site, min_usd, sample):
             rows.append([key, c["name"], c["set"], c["number"], c["rarity"], finish, c["scryfall"], now,
                          [change(shops.get(s, {}), latest, 7) for s, _, _ in SHOPS],
                          [change(shops.get(s, {}), latest, 30) for s, _, _ in SHOPS], special])
+            for span in SPANS:
+                older[span].append(far_change(shops, latest, span))
             days = thin(shops, latest, rates)
             entry = {"d": days, "u": {}}
             for s, _, _ in SHOPS:
@@ -345,13 +387,18 @@ def build(source, site, min_usd, sample):
                     entry["u"][s] = url
             shard[key] = entry
         if shard:
-            (new / "h" / f"{name}.json").write_text(json.dumps(shard, **compact), encoding="utf-8")
+            (new / "h" / f"{name}.json.gz").write_bytes(
+                gzip.compress(json.dumps(shard, **compact).encode("utf-8"), 6, mtime=0))
+    if old_prices:
+        old_prices.close()
 
     used = {r[2] for r in rows}
     (new / "index.json").write_text(json.dumps({
         "date": (EPOCH + dt.timedelta(latest)).isoformat(), "min": min_usd, "sample": sample,
         "rates": rates, "sets": {k: v for k, v in sets.items() if k in used}, "cards": rows,
     }, **compact), encoding="utf-8")
+    # In the same order as "cards", and apart from them because most visits don't need it.
+    (new / "older.json").write_text(json.dumps(older, **compact), encoding="utf-8")
     swap(new, data_dir)
     print(f"Wrote {len(rows)} cards to {data_dir}")
 

@@ -8,7 +8,8 @@ MTGJSON only has the last 90 days, so older prices come from two free archives:
   on Hugging Face              22 June to 20 September 2026
 
 It writes old-prices.zip, with one price a week in the same format as
-site/data/h/. build.py adds these to the site's history.
+site/data/h/. build.py adds these to the site's history. If the file is already there,
+only the missing weeks are fetched.
 
     pip install ijson pyarrow        (7-Zip is also needed)
     python backfill.py --source cache
@@ -22,7 +23,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-import urllib.request
+import urllib.error
 import zipfile
 from pathlib import Path
 
@@ -30,7 +31,7 @@ import ijson
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from build import EPOCH, FINISHES, SHOPS, STALE_DAYS, day_number, drop_wrong, read_rates
+from build import EPOCH, FINISHES, SHOPS, STALE_DAYS, day_number, drop_wrong, fetch, read_rates
 
 ARCHIVE = "https://tcgcsv.com/archive/tcgplayer/prices-{}.ppmd.7z"
 MAGIC = "1"     # TCGplayer's category number for Magic
@@ -38,17 +39,13 @@ PARQUET = ("https://huggingface.co/datasets/pcwoods/mtg-card-prices/resolve/"
            "f2541bc914c823275ae3648dd6e6fca6fb0238f5/price_history.parquet")
 FIRST = day_number("2024-02-08")
 ALL_SHOPS_FROM, ALL_SHOPS_TO = day_number("2026-06-22"), day_number("2026-09-20")
+PAUSE = 10      # seconds between downloads, to go easy on TCGCSV
+THROTTLED = 660 # it blocks for ten minutes when asked too often
 SPIKE = 5       # a lone price this many times off both neighbours is a mistake
 
 
 def iso(day):
     return (EPOCH + dt.timedelta(day)).isoformat()
-
-
-def fetch(url, path):
-    req = urllib.request.Request(url, headers={"User-Agent": "mtg-price-tracker/1.0"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(path, "wb") as f:
-        shutil.copyfileobj(r, f, 1 << 20)
 
 
 def read_ids(path):
@@ -69,7 +66,15 @@ def read_ids(path):
 def tcgcsv_day(day, products, folder):
     """TCGplayer's market prices on one day: {key: price}."""
     archive, out = folder / "day.7z", folder / "day"
-    fetch(ARCHIVE.format(iso(day)), archive)
+    time.sleep(PAUSE)
+    try:
+        fetch(ARCHIVE.format(iso(day)), archive)
+    except urllib.error.HTTPError as e:
+        if e.code != 429:
+            raise
+        print("Asked to slow down, so waiting", THROTTLED, "seconds", flush=True)
+        time.sleep(THROTTLED)
+        fetch(ARCHIVE.format(iso(day)), archive)    # a second refusal ends the run
     shutil.rmtree(out, ignore_errors=True)
     subprocess.run(["7z", "x", "-y", f"-o{out}", str(archive), f"{iso(day)}/{MAGIC}/*"],
                    check=True, stdout=subprocess.DEVNULL)
@@ -109,6 +114,18 @@ def all_shops(path, days):
     return found
 
 
+def read_saved(path):
+    """What an earlier run collected: {key: {shop: {day: price}}}."""
+    items = collections.defaultdict(lambda: collections.defaultdict(dict))
+    if path.exists():
+        with zipfile.ZipFile(path) as z:
+            for name in z.namelist():
+                for key, entry in json.loads(z.read(name)).items():
+                    for shop in entry.keys() - {"d"}:
+                        items[key][shop] = {d: p for d, p in zip(entry["d"], entry[shop]) if p is not None}
+    return items
+
+
 def drop_spikes(days):
     """Remove single prices far from both neighbours, which agree with each other."""
     order = sorted(days)
@@ -130,30 +147,29 @@ def main():
     print(len(products), "TCGplayer products", flush=True)
     weeks = range(FIRST, ALL_SHOPS_TO + 1, 7)
     late = [d for d in weeks if d >= ALL_SHOPS_FROM]
+    items = read_saved(a.out)
+    have = {d for shops in items.values() for days in shops.values() for d in days}
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        fetch(PARQUET, tmp / "all.parquet")
-        items = all_shops(tmp / "all.parquet", late)
-        print(len(items), "prices with all shops,", iso(late[0]), "to", iso(late[-1]), flush=True)
+        if not have.issuperset(late):
+            fetch(PARQUET, tmp / "all.parquet")
+            for key, shops in all_shops(tmp / "all.parquet", late).items():
+                for shop, days in shops.items():
+                    items[key][shop].update(days)
+            print("Prices with all shops,", iso(late[0]), "to", iso(late[-1]), flush=True)
 
-        # Both archives should agree on a day that they share.
-        check = tcgcsv_day(late[-1], products, tmp)
-        both = [(p, items[k]["tcg"][late[-1]]) for k, p in check.items()
-                if late[-1] in items.get(k, {}).get("tcg", {})]
-        same = sum(abs(x - y) <= max(.02, .1 * y) for x, y in both)
-        print(f"{same} of {len(both)} TCGplayer prices agree on {iso(late[-1])}", flush=True)
-        if not both or same < .9 * len(both):
-            raise SystemExit("The two archives disagree, so the products are matched wrongly.")
+            # Both archives should agree on a day that they share.
+            both = [(p, items[k]["tcg"][late[-1]]) for k, p in tcgcsv_day(late[-1], products, tmp).items()
+                    if late[-1] in items.get(k, {}).get("tcg", {})]
+            same = sum(abs(x - y) <= max(.02, .1 * y) for x, y in both)
+            print(f"{same} of {len(both)} TCGplayer prices agree on {iso(late[-1])}", flush=True)
+            if not both or same < .9 * len(both):
+                raise SystemExit("The two archives disagree, so the products are matched wrongly.")
 
         for day in weeks:
-            if day >= ALL_SHOPS_FROM:
-                break
-            time.sleep(1)
-            try:
-                prices = tcgcsv_day(day, products, tmp)
-            except (OSError, subprocess.CalledProcessError) as e:
-                print("Skipped", iso(day), e, flush=True)
+            if day in have or day in late:
                 continue
+            prices = tcgcsv_day(day, products, tmp)
             for key, price in prices.items():
                 items[key]["tcg"][day] = price
             print(iso(day), len(prices), flush=True)

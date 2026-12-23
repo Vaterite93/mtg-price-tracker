@@ -17,6 +17,7 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt pyarrow
       - run: python -c "import build; from pathlib import Path; build.download(Path('cache'))"
+      - run: gh release download old-prices --pattern old-prices.zip || true
       - run: python -u backfill.py --source cache
       - run: |
           gh release view old-prices >/dev/null 2>&1 ||

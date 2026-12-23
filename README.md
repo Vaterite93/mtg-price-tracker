@@ -46,6 +46,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | File | Job |
 |---|---|
 | `build.py` | Downloads the data, filters it and writes `site/data/` |
+| `backfill.py` | Collected the older prices, once |
 | `site/index.html` | The whole website |
 | `site/login-config.js` | Which Firebase project handles login |
 | `firestore.rules` | Who can read and change saved watch lists |
@@ -57,8 +58,15 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 - **Which cards are listed:** every card with a current price at one or more of the
   shops, whatever its rarity. For a smaller, faster site, leave out cheap cards
   with `python build.py --min-usd 5`.
-- **Cheap cards**, under $1 at every shop, keep a shorter history: daily for 40
-  days, then weekly for a year. This keeps the site under GitHub Pages' size limit.
+- **Cheap cards**, under $1 at every shop, keep 40 days of daily prices instead of
+  90. After that, every card has one price a week.
+- **Older prices** come from `old-prices.zip`, which `backfill.py` made and
+  `build.py` downloads once from this repository's releases. It has TCGplayer prices
+  from February 2024, from [TCGCSV](https://tcgcsv.com), and prices at all three
+  shops from June 2026, from a
+  [copy of MTGJSON's prices](https://huggingface.co/datasets/pcwoods/mtg-card-prices).
+  There are no free Cardmarket or Card Kingdom prices from before that, so the
+  changes over 1, 2 and 3 years only use TCGplayer until the site has collected its own.
 - **Wrong prices** are left out. A shop's price is dropped when it is 10 or more
   times off the other shops, or suddenly jumps while they stay still. The limits
   are the `WRONG_` settings in `build.py`.
