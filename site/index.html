@@ -236,30 +236,41 @@ function restore(){
     joining=null;restoring=false;showWatch();
     if(!account&&store.get('signed',false))problem||='Your account could not be reached. Check your connection and try again.';
     if(!account&&$('who').open)drawPeople();
+    if(!account)drawDecks();
   });
 }
 // Start or stop following the signed-in person's watch list.
 function follow(f,user){
-  stopSync?.();stopSync=null;account=null;
-  const name=user&&(user.displayName||user.email||'My profile');
-  restoring=name||false;store.set('signed',restoring);
-  if(!user){refreshWatch();return Promise.resolve()}
+  const left=!!account,name=user&&(user.displayName||user.email||'My profile');
+  if(left){leaveForm();$('deckpage').innerHTML=''}    // nothing of this account stays on screen
+  stopSync?.();stopSync=null;account=null;restoring=name||false;store.set('signed',restoring);
+  if(!user){left?refreshWatch():showWatch();return Promise.resolve()}
   return new Promise(ready=>{
     const ref=f.doc(f.store,'profiles',user.uid);
     stopSync=f.onSnapshot(ref,snap=>{
       if(!snap.exists()){
-        // A new account starts with the cards and decks already saved on this device.
-        if(!snap.metadata.fromCache)f.setDoc(ref,{watch:localWatch(),decks:localDecks()}).catch(lost);
-        else{restoring=false;showWatch();ready()}    // no connection; this runs again once there is one
+        // A new account starts with the cards already watched on this device. Decks are only moved
+        // when asked, because someone else may have made them.
+        if(!snap.metadata.fromCache)f.setDoc(ref,{watch:localWatch(),decks:{}}).catch(lost);
+        else{restoring=false;showWatch();drawDecks();ready()}    // no connection; this runs again once there is one
         return;
       }
       restoring=false;account={ref,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{}};
       problem='';refreshWatch();ready();
-    },e=>{lost(e);f.signOut(f.me);ready()});
+    },e=>{restoring=false;lost(e);f.signOut(f.me);ready()});
   });
 }
 function lost(e){console.error(e);problem='Your saved cards and decks could not be reached, so the last change may not be saved. Try again in a moment.';if($('who').open)drawPeople();else openPeople()}
-function refreshWatch(){loadWatch();showWatch();if($('who').open)drawPeople();if(data&&onlyWatched)list();drawDecks()}
+function refreshWatch(){
+  loadWatch();showWatch();
+  if($('who').open){
+    const typed=$('pname')?.value,focused=document.activeElement===$('pname');
+    drawPeople();
+    if(typed&&$('pname')){$('pname').value=typed;if(focused)$('pname').focus()}
+  }
+  if(data&&onlyWatched)list();
+  drawDecks();
+}
 const localWatch=()=>person()?.watch??store.get('watch',[]);
 const localDecks=()=>person()?person().decks??{}:store.get('decks',{});
 
@@ -299,16 +310,28 @@ async function star(id){
 }
 function usePerson(id){people.now=id;store.set('profiles',people);loadWatch();showWatch();if(data)redo();leaveForm();drawDecks()}
 let editing=null,removing=null;
-// Saved on this device but not yet in the account.
+// Watched on this device but not yet in the account.
 const newWatch=()=>localWatch().filter(id=>!watch.has(id));
-const newDecks=()=>Object.fromEntries(Object.entries(localDecks()).filter(([id])=>!decks[id]));
+// Move the decks saved in this browser to the account, so they can't be seen here after signing out.
+async function moveDecks(){
+  const f=await fire,p=person(),here=localDecks(),add={};
+  for(const[id,deck]of Object.entries(here)){
+    const mine=account.decks[id];
+    if(mine?.text===deck.text&&mine.name===deck.name)continue;
+    add['decks.'+(mine?newDeckId():id)]=deck;    // changed in both places: keep both
+  }
+  try{if(Object.keys(add).length)await f.updateDoc(account.ref,add)}catch(e){return lost(e)}
+  if(p){p.decks={};store.set('profiles',people)}else store.set('decks',{});
+  refreshWatch();
+}
+const newDeckId=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const decksHere=()=>Object.keys(localDecks()).length;
 function drawAccount(){
-  const cardsHere=newWatch().length,decksHere=Object.keys(newDecks()).length;
-  const extra=[...(cardsHere?[count(cardsHere)]:[]),...(decksHere?[count(decksHere,'deck')]:[])].join(' and ');
+  const extra=newWatch().length,left=decksHere();
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
 <p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} and ${count(Object.keys(decks).length,'deck')} are on every device where you sign in.</p>${problem?`<p class="bad" role="alert">${problem}</p>`:''}
 ${removing==='account'?`<p>Delete your account on this site, with its watch list and decks?</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
-`${extra?`<button class="btn" data-bring>Add ${extra} saved on this device</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
+`${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}${left?`<button class="btn" data-move>Move ${count(left,'deck')} from this browser to your account</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
 }
 function drawPeople(){
   if(account)return drawAccount();
@@ -557,8 +580,14 @@ function drawDecks(){
   const money2=`<label>Currency<select id="deckcur">${['USD','EUR','DKK'].map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('')}</select></label>`;
   if(!data){box.innerHTML=`<p class="empty">${failed?'The prices did not load. Reload the page to try again.':'Loading prices'}</p>`;return}
   if(!deck){
+    const left=account?decksHere():0;
+    const note=left?`<div class="note"><p><b>${count(left,'deck')} made without signing in ${left===1?'is':'are'} still saved in this browser.</b> Anyone who uses this browser can see ${left===1?'it':'them'}. Move ${left===1?'it':'them'} to keep ${left===1?'it':'them'} private.</p><p><button class="btn" data-move>Move to my account</button></p></div>`:
+      restoring?'<p class="sub" role="status">Getting your account.</p>':
+      account?'<p class="sub">Only you can see these decks, when you are signed in.</p>':
+      `<p class="sub">Decks made without signing in are saved in this browser, where anyone who uses it can see them.${login?' Sign in to keep your decks private.':''}</p>${login?'<button class="btn" data-signin>Sign in</button>':''}`;
     const all=Object.entries(decks).sort((a,b)=>collate(a[1].name,b[1].name));
     box.innerHTML=`<div class="bar"><h2>Decks</h2><div>${all.length?money2:''}<button class="btn main" data-new>Add deck</button></div></div>
+${note}
 ${all.length?`<ul class="decks">${all.map(([id,d])=>{const v=readDeck(d.text);return`<li><a href="#deck-${esc(id)}"><span><b>${esc(d.name)}</b><span class="sub">${count(v.n)}${v.bad.length?`, ${count(v.bad.length,'line')} not found`:''}</span></span><span class="worth"><b>${money(v.best)}</b><span class="sub">at the cheapest shops</span></span></a></li>`}).join('')}</ul>`:
 '<p class="empty">Paste a deck list to see what all its cards cost together.</p>'}`;
     return;
@@ -575,6 +604,8 @@ $('deckpage').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset,id=place.slice(6),redraw=()=>{$('deckpage').innerHTML='';drawDecks()};
   if(d.open)location.hash='c-'+d.open;
+  else if('move' in d)moveDecks();
+  else if('signin' in d)$('me').click();
   else if('new' in d){form='new';redraw()}
   else if('edit' in d){form=id;redraw()}
   else if('cancel' in d){leaveForm();redraw()}
@@ -586,7 +617,7 @@ $('deckpage').onchange=e=>{if(e.target.id==='deckcur'){$('cur').value=e.target.v
 $('deckpage').onsubmit=async e=>{
   e.preventDefault();
   const name=$('deckname').value.trim(),text=$('decktext').value.trim();if(!name||!text)return;
-  const id=form==='new'?'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6):form;
+  const id=form==='new'?newDeckId():form;
   await saveDeck(id,{name,text});
   leaveForm();$('deckpage').innerHTML='';
   if(place==='#deck-'+id)drawDecks();else location.hash='deck-'+id;
@@ -662,11 +693,8 @@ $('who').onclick=e=>{
   if('in' in d)return signIn();
   if('out' in d){fire.then(f=>f.signOut(f.me));return $('who').close()}
   if('erase' in d)return erase();
-  if('bring' in d)return fire.then(f=>{
-    const cards=newWatch(),add=Object.fromEntries(Object.entries(newDecks()).map(([id,deck])=>['decks.'+id,deck]));
-    if(cards.length)add.watch=f.arrayUnion(...cards);
-    return f.updateDoc(account.ref,add);
-  }).catch(lost);
+  if('bring' in d)return fire.then(f=>f.updateDoc(account.ref,{watch:f.arrayUnion(...newWatch())})).catch(lost);
+  if('move' in d)return moveDecks();
   if(d.use){usePerson(d.use);$('who').close()}
   else if(d.name){editing=d.name;removing=null;drawPeople();$('pname').select()}
   else if(d.ask){removing=d.ask;editing=null;drawPeople();$('who').querySelector('[data-keep]').focus()}
@@ -689,8 +717,8 @@ loadWatch();showWatch();
 import('./login-config.js').then(m=>{
   login=m.default;
   if(login&&restoring)restore();else restoring=false;
-  showWatch();
-}).catch(()=>{restoring=false;showWatch()});
+  showWatch();drawDecks();
+}).catch(()=>{restoring=false;showWatch();drawDecks()});
 addEventListener('hashchange',route);addEventListener('resize',draw);
 
 fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
