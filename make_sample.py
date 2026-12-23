@@ -60,7 +60,10 @@ def main():
                                 {"weight": 1, "contents": {"uncommon": 3, "rare": 2, "foil": 1}}],
                    "sheets": {"uncommon": sheet(False, uncommon=1), "rare": sheet(False, rare=2, mythic=1),
                               "foil": sheet(True, uncommon=8, rare=2, mythic=1)}}
-        box = {"category": "booster_box", "subtype": "play", "contents": {"sealed": [{"count": 30, "name": "Play Booster Pack"}]}}
+        box = {"category": "booster_box", "subtype": "play", "contents": {"sealed": [{"count": 30, "name": "Play Booster Pack"}]},
+               "identifiers": {"tcgplayerProductId": code}}
+        (OUT / "sets" / f"{code}-tcg.json").write_text(json.dumps(
+            {"results": [{"productId": code, "marketPrice": round(rnd.uniform(1500, 3500), 2)}]}))
         with gzip.open(OUT / "sets" / f"{code}.json.gz", "wt", encoding="utf-8") as f:
             json.dump({"data": {"code": code, "name": name, "releaseDate": today.isoformat(),
                                 "booster": {"play": booster}, "sealedProduct": [box]}}, f)
