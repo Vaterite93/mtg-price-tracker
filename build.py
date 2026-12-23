@@ -294,17 +294,14 @@ def recover(data_dir):
         retry(old.rename, data_dir)
 
 
-def far_change(shops, latest, span):
-    """Average change since a day long ago, over the shops with a price from then."""
-    found = []
-    for days in shops.values():
-        now = at(days, latest)
-        near = [d for d in days if abs(d - (latest - span)) <= SPAN_SLACK]
-        if now and near:
-            then = days[min(near, key=lambda d: abs(d - (latest - span)))]
-            if off(now, then) < UNLIKELY:
-                found.append((now / then - 1) * 100)
-    return round(sum(found) / len(found), 1) if found else None
+def far_change(days, latest, span):
+    """Change at one shop since a day long ago, if it has a price from around then."""
+    now = at(days, latest)
+    near = [d for d in days if abs(d - (latest - span)) <= SPAN_SLACK]
+    if not now or not near:
+        return None
+    then = days[min(near, key=lambda d: abs(d - (latest - span)))]
+    return round((now / then - 1) * 100, 1) if off(now, then) < UNLIKELY else None
 
 
 def swap(new, data_dir):
@@ -374,7 +371,10 @@ def build(source, site, min_usd, sample):
                 continue
             # A nonfoil copy is not a special foil, even when its foil twin is.
             special = c["versions"].replace("l", "") if finish == "n" else c["versions"]
-            far = {span: far_change(shops, latest, span) for span in SPANS}
+            far = {}
+            for span in SPANS:
+                changes = [far_change(shops.get(s, {}), latest, span) for s, _, _ in SHOPS]
+                far[span] = changes if any(x is not None for x in changes) else None
             rows.append([key, c["name"], c["set"], c["number"], c["rarity"], finish, c["scryfall"], now,
                          [change(shops.get(s, {}), latest, 7) for s, _, _ in SHOPS],
                          [change(shops.get(s, {}), latest, 30) for s, _, _ in SHOPS], special, far[90]])
