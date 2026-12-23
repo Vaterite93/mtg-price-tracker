@@ -88,6 +88,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   leaving out tokens, art cards, oversized cards and gold-bordered or anniversary
   replicas. The sideboard is counted and the maybeboard is not. Only the text of the
   list is saved, so the totals follow the daily prices.
+- **Who can see a deck:** decks in an account can only be read by the person signed in
+  to it, which `firestore.rules` enforces. Decks made without signing in are saved in
+  that browser, so anyone using it can see them until they are moved to an account.
 - **Currency** conversion uses the European Central Bank's daily rate.
 - **Login** uses Google sign-in through Firebase. The watch list and decks are stored
   in Firestore and follow the person to every device where they sign in.
