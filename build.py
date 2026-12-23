@@ -66,6 +66,7 @@ CHEAP_USD = 1         # cheap means under this at every shop
 CHEAP_DAILY_DAYS = 40 # must stay above 33, which the 30-day change needs
 
 SPANS = [90, 180, 365, 730, 1095]   # long changes, written to older.json
+UNLIKELY = 100        # a price this many times off today's is a mistake, such as 0.03 for a Mox
 SPAN_SLACK = 7        # older prices are weekly, so take the closest one this near
 
 # A shop's price is sometimes far off, such as 0.02 at Cardmarket for a $120 card.
@@ -301,7 +302,8 @@ def far_change(shops, latest, span):
         near = [d for d in days if abs(d - (latest - span)) <= SPAN_SLACK]
         if now and near:
             then = days[min(near, key=lambda d: abs(d - (latest - span)))]
-            found.append((now / then - 1) * 100)
+            if off(now, then) < UNLIKELY:
+                found.append((now / then - 1) * 100)
     return round(sum(found) / len(found), 1) if found else None
 
 

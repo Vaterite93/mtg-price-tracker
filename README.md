@@ -70,6 +70,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 - **Wrong prices** are left out. A shop's price is dropped when it is 10 or more
   times off the other shops, or suddenly jumps while they stay still. The limits
   are the `WRONG_` settings in `build.py`.
+  Changes over 90 days or more also skip a price 100 or more times off today's.
 - **Foils** and etched cards are listed separately from the nonfoil version.
 - **Versions** such as extended art, showcase and borderless come from MTGJSON's
   card details. A card can be more than one. Retro frame means the pre-2003 frame

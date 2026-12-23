@@ -317,8 +317,9 @@ function drawThen(){
   const cell=(k,cu,span)=>{
     let best=null;
     chart[k]?.forEach((p,i)=>{const off=Math.abs(days[i]-(last-span));if(p!=null&&off<=7&&(!best||off<best.off))best={p,off}});
-    if(!best)return'<td class="none">–</td>';
     const n=now(k);
+    // Same limit as UNLIKELY in build.py.
+    if(!best||n!=null&&Math.max(n/best.p,best.p/n)>=100)return'<td class="none">–</td>';
     return`<td>${money(conv(best.p,cu))}<span class="sub">${n==null?'':pct((n/best.p-1)*100)}</span></td>`;
   };
   $('then').innerHTML=`<h3>Earlier prices</h3><table><tr><th></th>${SHOPS.map(([,n])=>`<th>${n}</th>`).join('')}</tr>${[90,180,365,730,1095].map(s=>`<tr><th scope="row">${SPAN[s]} ago</th>${SHOPS.map(([k,,cu])=>cell(k,cu,s)).join('')}</tr>`).join('')}</table>
