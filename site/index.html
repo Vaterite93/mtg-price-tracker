@@ -218,6 +218,9 @@ const verNames=c=>[...c.ver].map(k=>VER[k]).filter(Boolean);
 // code is only loaded for people who sign in or open the profile window.
 const SDK='https://www.gstatic.com/firebasejs/13.5.1/firebase-';
 let login=null,fire=null,account=null,joining=null,stopSync=null,problem='';
+// The name of the person signed in at the last visit, shown until Google has confirmed it.
+// It is true instead of a name when saved by an older version of this page.
+let restoring=store.get('signed',false);
 function loadFire(){
   return fire??=(async()=>{
     const[app,auth,db]=await Promise.all(['app','auth','firestore'].map(n=>import(`${SDK}${n}.js`)));
@@ -226,9 +229,20 @@ function loadFire(){
     return f;
   })().catch(e=>{fire=null;throw e});
 }
+// Sign the person from the last visit in again.
+function restore(){
+  restoring=store.get('signed',false);showWatch();
+  joining??=loadFire().catch(()=>{}).then(()=>{
+    joining=null;restoring=false;showWatch();
+    if(!account&&store.get('signed',false))problem||='Your account could not be reached. Check your connection and try again.';
+    if(!account&&$('who').open)drawPeople();
+  });
+}
 // Start or stop following the signed-in person's watch list.
 function follow(f,user){
-  stopSync?.();stopSync=null;account=null;store.set('signed',!!user);
+  stopSync?.();stopSync=null;account=null;
+  const name=user&&(user.displayName||user.email||'My profile');
+  restoring=name||false;store.set('signed',restoring);
   if(!user){refreshWatch();return Promise.resolve()}
   return new Promise(ready=>{
     const ref=f.doc(f.store,'profiles',user.uid);
@@ -236,9 +250,10 @@ function follow(f,user){
       if(!snap.exists()){
         // A new account starts with the cards and decks already saved on this device.
         if(!snap.metadata.fromCache)f.setDoc(ref,{watch:localWatch(),decks:localDecks()}).catch(lost);
+        else{restoring=false;showWatch();ready()}    // no connection; this runs again once there is one
         return;
       }
-      account={ref,name:user.displayName||user.email||'My profile',email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{}};
+      restoring=false;account={ref,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{}};
       problem='';refreshWatch();ready();
     },e=>{lost(e);f.signOut(f.me);ready()});
   });
@@ -264,7 +279,7 @@ function saveWatch(){
   if(p){p.watch=[...watch];store.set('profiles',people)}else store.set('watch',[...watch]);
 }
 function showWatch(){
-  $('me').textContent=joining?'Signing in':account?.name??person()?.name??(login?'Sign in':people.list.length?'Choose profile':'Create profile');
+  $('me').textContent=account?.name??(restoring?restoring===true?'Signing in':restoring:null)??person()?.name??(login?store.get('signed',false)?'Not connected':'Sign in':people.list.length?'Choose profile':'Create profile');
   $('watched').textContent=`Watch list (${watch.size.toLocaleString('en-US')})`;
   document.querySelectorAll('[data-star]').forEach(b=>{
     const on=watch.has(b.dataset.star);b.setAttribute('aria-pressed',on);
@@ -297,6 +312,7 @@ ${removing==='account'?`<p>Delete your account on this site, with its watch list
 }
 function drawPeople(){
   if(account)return drawAccount();
+  if(restoring)return $('who').innerHTML='<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">Your profile</h2><p class="sub" role="status">Getting your account.</p></div>';
   const has=people.list.length;
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${login?'Your profile':has?'Profiles':'Create a profile'}</h2>
 ${login?`<p class="sub">Sign in to use your watch list and decks on all your devices.</p><button class="btn main" data-in>Sign in with Google</button>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
@@ -610,7 +626,9 @@ $('dlg').onclick=e=>{
 };
 $('dlg').addEventListener('close',()=>{chart=null;if(/^#c-/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+place)});
 function openPeople(){
-  editing=removing=null;drawPeople();$('who').showModal();
+  editing=removing=null;
+  if(login&&!account&&store.get('signed',false))restore();
+  drawPeople();$('who').showModal();
   ($('who').querySelector('[data-in]')||(!account&&!people.list.length&&$('pname'))||$('who').querySelector('.close')).focus();
   if(login)loadFire().catch(()=>{});    // ready before the button is pressed, or the browser blocks Google's window
 }
@@ -669,10 +687,10 @@ $('who').onsubmit=e=>{
 addEventListener('storage',e=>{if(e.key==='mtg-profiles'||e.key==='mtg-watch'||e.key==='mtg-decks'){editing=removing=null;refreshWatch()}});
 loadWatch();showWatch();
 import('./login-config.js').then(m=>{
-  login=m.default;if(!login)return;
-  if(store.get('signed',false))joining=loadFire().catch(()=>{}).finally(()=>{joining=null;showWatch()});
+  login=m.default;
+  if(login&&restoring)restore();else restoring=false;
   showWatch();
-}).catch(()=>{});
+}).catch(()=>{restoring=false;showWatch()});
 addEventListener('hashchange',route);addEventListener('resize',draw);
 
 fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
