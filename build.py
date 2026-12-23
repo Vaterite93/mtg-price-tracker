@@ -374,11 +374,12 @@ def build(source, site, min_usd, sample):
                 continue
             # A nonfoil copy is not a special foil, even when its foil twin is.
             special = c["versions"].replace("l", "") if finish == "n" else c["versions"]
+            far = {span: far_change(shops, latest, span) for span in SPANS}
             rows.append([key, c["name"], c["set"], c["number"], c["rarity"], finish, c["scryfall"], now,
                          [change(shops.get(s, {}), latest, 7) for s, _, _ in SHOPS],
-                         [change(shops.get(s, {}), latest, 30) for s, _, _ in SHOPS], special])
+                         [change(shops.get(s, {}), latest, 30) for s, _, _ in SHOPS], special, far[90]])
             for span in SPANS:
-                older[span].append(far_change(shops, latest, span))
+                older[span].append(far[span])
             days = thin(shops, latest, rates)
             entry = {"d": days, "u": {}}
             for s, _, _ in SHOPS:

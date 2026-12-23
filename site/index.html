@@ -71,12 +71,13 @@ th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
 .empty{padding:48px 0;text-align:center;color:var(--soft)}
 footer{border-top:1px solid var(--line);margin-top:40px;padding-block:20px 40px;color:var(--soft);font-size:14px}
 footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
-@media(max-width:880px){
+@media(max-width:920px){
  #prices thead{display:none}
  #list tr{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 10px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}
  #list td,#list td:nth-child(2){border:0;padding:0;text-align:left;width:auto}
  #list td:nth-child(1){position:absolute;right:-8px;top:4px}
  #list td:nth-child(2){grid-column:1/-1;padding-right:44px;margin-bottom:4px}
+ #list td[data-l=Trend]{white-space:normal}
  #list td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;color:var(--soft)}
 }
 @media(max-width:700px){
@@ -104,7 +105,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 <section id="deckpage" aria-label="Decks" hidden></section>
 <footer>
 <p>Cardmarket shows its price trend, TCGplayer its market price and Card Kingdom its own retail price, so a gap between them is a hint, not a guaranteed profit. Shipping, VAT and card condition are not included.</p>
-<p>The lowest price in each row is bold. Change is the average across the shops, each measured in its own currency. Under Trend, a card is spiking when that change is 10% or more over 7 days, and trending when it is 10% or more over 30 days. A card that is both shows as spiking. From before June 2026 only TCGplayer prices are available, going back to February 2024. Conversion uses the latest European Central Bank rate.</p>
+<p>The lowest price in each row is bold. Change is the average across the shops, each measured in its own currency. Under Trend, a card is spiking when that change is 10% or more over 7 days, and trending when it is 10% or more over 30 days. A card that is neither but moved 10% or more over 90 days is trending slow. From before June 2026 only TCGplayer prices are available, going back to February 2024. Conversion uses the latest European Central Bank rate.</p>
 <p>Prices come from <a href="https://mtgjson.com">MTGJSON</a>, older ones also from <a href="https://tcgcsv.com">TCGCSV</a>, and card images from <a href="https://scryfall.com">Scryfall</a>. This is unofficial fan content, not approved or endorsed by Wizards of the Coast.</p>
 </footer>
 </main>
@@ -187,15 +188,18 @@ let data,cards=[],shown=100,hits=[],watch=new Set(),decks={},onlyWatched=false,c
 const conv=(p,from)=>p==null?null:p/data.rates[from]*data.rates[cur];
 const money=v=>v==null?'–':new Intl.NumberFormat(cur==='USD'?'en-US':'da-DK',{style:'currency',currency:cur}).format(v);
 const pct=v=>v==null?'<span class="none">–</span>':Math.abs(v)<.05?'0.0%':`<span class="${v>0?'up':'down'}">${v>0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`;
-// A card is spiking when it moved this many percent in 7 days, or else trending when it did in 30.
+// A card that moved this many percent in 7 days is spiking. Otherwise it is trending if it did so in
+// 30 days, and trending slowly if it did so in 90.
 const MOVED=10;
 const trend=c=>{
-  const spike=Math.abs(c.d7)>=MOVED,by=spike?c.d7:c.d30;
-  return Math.abs(by)>=MOVED?{spike,by}:null;
+  const moved=v=>Math.abs(v)>=MOVED,way=v=>v>0?'up':'down';
+  if(moved(c.d7))return{by:c.d7,span:7,name:'Spiking '+way(c.d7)};
+  if(moved(c.d30))return{by:c.d30,span:30,name:'Trending '+way(c.d30)};
+  return moved(c.d90)?{by:c.d90,span:90,name:`Trending ${way(c.d90)} slow`}:null;
 };
-const trendText=t=>t?`<span class="${t.by>0?'up':'down'}${t.spike?' spike':''}">${t.by>0?'▲':'▼'} ${t.spike?'Spiking':'Trending'} ${t.by>0?'up':'down'}</span><span class="sub">${Math.abs(t.by).toFixed(1)}% in ${SPAN[t.spike?7:30]}</span>`:'<span class="none">–</span>';
-// From spiking up, through trending up and trending down, to spiking down.
-const trendRank=({trend:t})=>t&&t.by+(t.spike?Math.sign(t.by)*1e9:0);
+const trendText=t=>t?`<span class="${t.by>0?'up':'down'}${t.span===7?' spike':''}">${t.by>0?'▲':'▼'} ${t.name}</span><span class="sub">${Math.abs(t.by).toFixed(1)}% in ${SPAN[t.span]}</span>`:'<span class="none">–</span>';
+// From spiking up, through trending up, the slow ones and trending down, to spiking down.
+const trendRank=({trend:t})=>t&&t.by+Math.sign(t.by)*{7:2e9,30:1e9,90:0}[t.span];
 const mean=a=>{a=a.filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y)/a.length:null};
 const collate=new Intl.Collator('en').compare;
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -644,7 +648,7 @@ addEventListener('hashchange',route);addEventListener('resize',draw);
 
 fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   data=d;
-  cards=d.cards.map(([id,name,set,num,rar,fin,sf,raw,c7,c30,ver=''],i)=>{const setName=d.sets[set]||set;const d7=mean(c7),d30=mean(c30);return{i,id,name,set,setName,num,rar,fin,sf,raw,ver,d7,d30,trend:trend({d7,d30}),text:plain(name+' '+setName+' '+set)}});
+  cards=d.cards.map(([id,name,set,num,rar,fin,sf,raw,c7,c30,ver='',d90=null],i)=>{const setName=d.sets[set]||set;const d7=mean(c7),d30=mean(c30);return{i,id,name,set,setName,num,rar,fin,sf,raw,ver,d7,d30,trend:trend({d7,d30,d90}),text:plain(name+' '+setName+' '+set)}});
   $('sample').hidden=!d.sample;
   $('lead').textContent=`${d.min?`Cards worth $${d.min} or more`:'Cards of every rarity'} at Cardmarket, TCGplayer or Card Kingdom. Prices from ${date(Date.parse(d.date)/864e5)}.`;
   for(const[k,n]of Object.entries(d.sets).sort((a,b)=>a[1].localeCompare(b[1])))$('set').add(new Option(n,k));
