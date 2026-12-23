@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Write made-up data in MTGJSON's file format, to try the site offline.
+
+    python make_sample.py && python build.py --source sample --sample
+"""
+import datetime as dt
+import gzip
+import json
+import random
+import uuid
+from pathlib import Path
+
+rnd = random.Random(7)
+OUT = Path(__file__).resolve().parent / "sample"
+SETS = {"SM1": "Sample Set One", "SM2": "Sample Set Two", "SM3": "Sample Set Three"}
+FIRST = ["Ashen", "Tidal", "Gilded", "Hollow", "Verdant", "Storm", "Ember", "Silent", "Ancient", "Mirror"]
+LAST = ["Archivist", "Leviathan", "Causeway", "Reliquary", "Pact", "Cartographer", "Colossus", "Grove"]
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    today = dt.date.today()
+    dates = [(today - dt.timedelta(i)).isoformat() for i in range(89, -1, -1)]
+    names = [f"{a} {b}" for a in FIRST for b in LAST]
+    rnd.shuffle(names)
+    prices, cards = {}, {}
+    for i, name in enumerate(names[:64]):
+        uid = str(uuid.UUID(int=rnd.getrandbits(128), version=4))
+        cards[uid] = {
+            "name": name, "setCode": rnd.choice(list(SETS)), "number": str(i + 1),
+            "rarity": rnd.choice(["rare", "mythic", "uncommon"]), "purchaseUrls": {},
+            "identifiers": {},
+        }
+        base = rnd.lognormvariate(2.6, 0.9)
+        paper = {}
+        for provider, cur, factor in (("cardmarket", "EUR", .78), ("tcgplayer", "USD", 1), ("cardkingdom", "USD", 1.18)):
+            if rnd.random() < .06:
+                continue
+            retail = {}
+            for finish, mult in (("normal", 1), ("foil", 1.9)):
+                if finish == "foil" and i % 4:
+                    continue
+                level, drift, pts = base * mult * factor * rnd.uniform(.85, 1.15), rnd.gauss(0, .003), {}
+                step = rnd.randrange(20, 85)
+                jump = rnd.choice([0, 0, 0, .25, -.18])
+                for n, d in enumerate(dates):
+                    level *= 1 + drift + rnd.gauss(0, .009) + (jump if n == step else 0)
+                    pts[d] = round(level, 2)
+                retail[finish] = pts
+            paper[provider] = {"currency": cur, "retail": retail, "buylist": {}}
+        prices[uid] = {"paper": paper}
+    for fname, data in (("AllPrices", prices), ("AllIdentifiers", cards),
+                        ("SetList", [{"code": k, "name": v} for k, v in SETS.items()])):
+        with gzip.open(OUT / f"{fname}.json.gz", "wt", encoding="utf-8") as f:
+            json.dump({"meta": {"date": today.isoformat()}, "data": data}, f)
+    (OUT / "ecb.xml").write_text(
+        '<Envelope><Cube><Cube><Cube currency="USD" rate="1.15"/>'
+        '<Cube currency="DKK" rate="7.46"/></Cube></Cube></Envelope>')
+    print("Wrote", OUT)
+
+
+if __name__ == "__main__":
+    main()

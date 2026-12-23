@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Magic card price tracker</title>
+<meta name="claude:search" content="A price tracker for trading cards. It lists cards of every rarity with prices from Cardmarket, TCGplayer and Card Kingdom side by side. People search, filter, sort by price, change or price gap, star cards to watch, and open a card for its price history chart.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--mat:light-dark(#6d1128,#4d0c1d);--bg:light-dark(#fff,#1d1316);--ink:light-dark(#1f1114,#f6ecee);
+--soft:light-dark(#6c5a5e,#b9a5a9);--line:light-dark(#e6dcde,#3d2c30);--hover:light-dark(#fbf3f4,#291b1f);--accent:light-dark(#8f1734,#f08ba0);
+--cm:light-dark(#2a63c9,#4f86e8);--tcg:light-dark(#d1561f,#dd6a2e);--ck:light-dark(#12937a,#1c9d84);--up:light-dark(#0c7a45,#5fce94);--down:light-dark(#b3261e,#ff9488)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2{font-stretch:85%;font-weight:750;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding-inline:clamp(16px,3vw,32px)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--mat);color:#fff;padding-block:28px 24px}
+header h1{font-size:clamp(32px,5vw,46px)}
+.top{display:flex;gap:16px;justify-content:space-between;align-items:start}
+#me{flex:none;max-width:45%;height:44px;padding:0 14px;border:1px solid #ffffff80;border-radius:6px;background:none;color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#me:hover{background:#ffffff1f}
+header p{margin:8px 0 18px;color:#f3d3da}
+#q{width:100%;height:52px;border:0;border-radius:6px;padding:0 16px;background:#fff;color:#1f1114;font-size:18px}
+#q::placeholder{color:#75636a}
+header :focus-visible{outline-color:#fff}
+#sample{background:#f7d774;color:#2b2005;padding-block:9px;font-weight:600}
+</style>
+<div id="sample" hidden><div class="wrap">These cards and prices are made up to show how the site works.</div></div>
+<header><div class="wrap">
+<div class="top"><h1>Magic card price tracker</h1><button id="me">Create profile</button></div>
+<p id="lead">Loading prices</p>
+<input id="q" type="search" placeholder="Search by card or set name" aria-label="Search by card or set name" autocomplete="off">
+</div></header>
+
+<style>
+.filters{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;padding-block:18px 10px}
+.filters label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+.filters select,.filters input[type=number],.btn{height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+#min{width:104px}#set{max-width:220px}
+.btn[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}
+#count{margin:0 0 8px;color:var(--soft);font-size:15px}
+table{width:100%;border-collapse:collapse}
+th{font-size:14px;font-weight:600;color:var(--soft);text-align:right;padding:10px 12px;border-bottom:2px solid var(--ink);vertical-align:bottom}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+.by{border:0;background:none;padding:6px 0;font-weight:600;white-space:nowrap}
+.by:hover{color:var(--ink);text-decoration:underline}
+[aria-sort] .by{color:var(--ink)}
+[aria-sort=ascending] .by::after{content:" ▲"}[aria-sort=descending] .by::after{content:" ▼"}
+#list td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right;white-space:nowrap}
+#list td:nth-child(2){white-space:normal;width:40%;text-align:left}
+#list tr:hover{background:var(--hover)}
+#list td:first-child,th:first-child{padding-inline:0;width:44px}
+.star{width:44px;height:44px;border:0;background:none;font-size:22px;line-height:1;color:var(--soft)}
+.star[aria-pressed=true]{color:var(--accent)}
+.open{border:0;background:none;padding:0;text-align:left;font-weight:650;font-size:17px}
+.open:hover{text-decoration:underline}
+.sub{display:block;color:var(--soft);font-size:14px}
+.low{font-weight:750}.none{color:var(--soft)}
+.up{color:var(--up)}.down{color:var(--down)}
+.more{display:block;margin:20px auto}
+.empty{padding:48px 0;text-align:center;color:var(--soft)}
+footer{border-top:1px solid var(--line);margin-top:40px;padding-block:20px 40px;color:var(--soft);font-size:14px}
+footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
+@media(max-width:700px){
+ #prices thead{display:none}
+ #list tr{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 10px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}
+ #list td,#list td:nth-child(2){border:0;padding:0;text-align:left;width:auto}
+ #list td:nth-child(1){position:absolute;right:-8px;top:4px}
+ #list td:nth-child(2){grid-column:1/-1;padding-right:44px;margin-bottom:4px}
+ #list td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;color:var(--soft)}
+ .filters label{flex:1 1 40%}.filters select,#min{width:100%;max-width:none}
+}
+</style>
+<main class="wrap">
+<div class="filters">
+<label>Sort by<select id="sort"><option value="price">Highest shop price</option><option value="cm">Cardmarket price</option><option value="tcg">TCGplayer price</option><option value="ck">Card Kingdom price</option><option value="chg">Price change</option><option value="gap">Price gap</option><option value="name">Name</option></select></label>
+<label>Order<select id="dir"><option value="desc">Descending</option><option value="asc">Ascending</option></select></label>
+<label>Change over<select id="span"><option value="7">7 days</option><option value="30">30 days</option></select></label>
+<label>Set<select id="set"><option value="">All sets</option></select></label>
+<label>Rarity<select id="rar"><option value="">All rarities</option></select></label>
+<label>Foil<select id="finish"><option value="">Foil and nonfoil</option><option value="f">Foil</option><option value="n">Nonfoil</option><option value="e">Etched foil</option></select></label>
+<label id="verbox" hidden>Version<select id="ver"><option value="">All versions</option><option value="regular">Regular</option><option value="any">Any special version</option></select></label>
+<label><span id="minlabel">Worth at least</span><input id="min" type="number" min="0" step="1" inputmode="decimal"></label>
+<label>Currency<select id="cur"><option>USD</option><option>EUR</option><option>DKK</option></select></label>
+<button class="btn" id="watched" aria-pressed="false">Watch list</button>
+</div>
+<p id="count" role="status"></p>
+<table id="prices"><thead><tr><th><span hidden>Watch</span></th><th><button class="by" data-by="name">Card</button></th><th><button class="by" data-by="cm">Cardmarket</button></th><th><button class="by" data-by="tcg">TCGplayer</button></th><th><button class="by" data-by="ck">Card Kingdom</button></th><th><button class="by" data-by="gap">Gap</button></th><th><button class="by" data-by="chg">7 days</button></th></tr></thead><tbody id="list"></tbody></table>
+<button class="btn more" id="more" hidden>Show 100 more</button>
+<footer>
+<p>Cardmarket shows its price trend, TCGplayer its market price and Card Kingdom its own retail price, so a gap between them is a hint, not a guaranteed profit. Shipping, VAT and card condition are not included.</p>
+<p>The lowest price in each row is bold. Change is the average across the shops, each measured in its own currency. Conversion uses the latest European Central Bank rate.</p>
+<p>Prices come from <a href="https://mtgjson.com">MTGJSON</a> and card images from <a href="https://scryfall.com">Scryfall</a>. This is unofficial fan content, not approved or endorsed by Wizards of the Coast.</p>
+</footer>
+</main>
+
+<style>
+dialog{width:min(960px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(30 5 12/.6)}
+.card{display:grid;grid-template-columns:240px 1fr;gap:28px;padding:28px}
+.card.noimg{grid-template-columns:1fr}
+.card img{width:100%;border-radius:4.75%/3.5%;display:block;background:var(--line);aspect-ratio:488/680}
+.card h2{font-size:32px;padding-right:48px}
+.close{position:absolute;right:14px;top:14px;width:44px;height:44px;border:0;border-radius:6px;background:var(--hover);font-size:22px}
+#who .in{padding:28px}#who h2{font-size:28px;padding-right:48px}#who{width:min(520px,100vw - 24px)}
+#who form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:20px}
+#who label{flex:1 1 200px;display:grid;gap:4px;font-size:14px;color:var(--soft)}
+#who input{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+#who .in>.btn{margin:0 8px 8px 0}#who h3{margin:24px 0 0;font-size:18px}#who .main{background:var(--mat);border-color:var(--mat);color:#fff}
+#who .bad{color:var(--down);font-weight:600}
+#who ul{list-style:none;margin:18px 0 0;padding:0}
+#who li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#who li span{flex:1 1 150px;overflow-wrap:anywhere;font-weight:650}#who li .sub{font-weight:400}
+#dstar{margin-top:14px}
+.shops{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0}
+.shops div{border-top:4px solid var(--c);padding-top:8px}
+.shops b{display:block;font-size:24px;font-stretch:88%}
+.shops a{display:inline-block;padding-block:8px}
+.ranges{display:flex;gap:8px}
+#chart{position:relative;margin-top:10px}#chart svg{display:block;width:100%;height:260px;touch-action:pan-y}
+#chart text{fill:var(--soft);font-size:13px}
+#tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:14px;white-space:nowrap}
+#tip i,.key i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
+.hist{max-height:240px;overflow:auto}.hist td,.hist th{padding:5px 8px;font-size:14px;text-align:right;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding-block:12px}
+@media(max-width:700px){.card{grid-template-columns:1fr;padding:18px;gap:16px}.card img{width:150px}.shops{gap:10px}.shops b{font-size:19px}.card h2{font-size:27px}}
+</style>
+<dialog id="dlg" aria-labelledby="dname"></dialog>
+<dialog id="who" aria-labelledby="whoname"></dialog>
+
+<script>{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const SHOPS=[['cm','Cardmarket','EUR'],['tcg','TCGplayer','USD'],['ck','Card Kingdom','USD']];
+const FIN={n:'Nonfoil',f:'Foil',e:'Etched'};
+const RAR={common:'Common',uncommon:'Uncommon',rare:'Rare',mythic:'Mythic',special:'Special',bonus:'Bonus',none:'Tokens and other'};
+const VER={x:'Extended art',s:'Showcase',b:'Borderless',a:'Full art',t:'Textless',r:'Retro frame',z:'Serialized',p:'Promo',l:'Special foil'};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('mtg-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('mtg-'+k,JSON.stringify(v))}catch{}}};
+let data,cards=[],shown=100,hits=[],watch=new Set(),onlyWatched=false,cur='USD';
+const conv=(p,from)=>p==null?null:p/data.rates[from]*data.rates[cur];
+const money=v=>v==null?'–':new Intl.NumberFormat(cur==='USD'?'en-US':'da-DK',{style:'currency',currency:cur}).format(v);
+const pct=v=>v==null?'<span class="none">–</span>':Math.abs(v)<.05?'0.0%':`<span class="${v>0?'up':'down'}">${v>0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`;
+const mean=a=>{a=a.filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y)/a.length:null};
+const collate=new Intl.Collator('en').compare;
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const date=(n,o={day:'numeric',month:'short',year:'numeric'})=>new Date(n*864e5).toLocaleDateString('en-GB',{...o,timeZone:'UTC'});
+
+const verNames=c=>[...c.ver].map(k=>VER[k]).filter(Boolean);
+
+// With login, the watch list is saved in Firestore as profiles/{user id}. Google's
+// code is only loaded for people who sign in or open the profile window.
+const SDK='https://www.gstatic.com/firebasejs/13.5.1/firebase-';
+let login=null,fire=null,account=null,joining=null,stopSync=null,problem='';
+function loadFire(){
+  return fire??=(async()=>{
+    const[app,auth,db]=await Promise.all(['app','auth','firestore'].map(n=>import(`${SDK}${n}.js`)));
+    const base=app.initializeApp(login),f={...auth,...db,me:auth.getAuth(base),store:db.getFirestore(base)};
+    await new Promise(ready=>f.onAuthStateChanged(f.me,u=>follow(f,u).then(ready)));
+    return f;
+  })().catch(e=>{fire=null;throw e});
+}
+// Start or stop following the signed-in person's watch list.
+function follow(f,user){
+  stopSync?.();stopSync=null;account=null;store.set('signed',!!user);
+  if(!user){refreshWatch();return Promise.resolve()}
+  return new Promise(ready=>{
+    const ref=f.doc(f.store,'profiles',user.uid);
+    stopSync=f.onSnapshot(ref,snap=>{
+      if(!snap.exists()){
+        // A new account starts with the cards already watched on this device.
+        if(!snap.metadata.fromCache)f.setDoc(ref,{watch:localWatch()}).catch(lost);
+        return;
+      }
+      account={ref,name:user.displayName||user.email||'My profile',email:user.email||'',watch:snap.data().watch??[]};
+      problem='';refreshWatch();ready();
+    },e=>{lost(e);f.signOut(f.me);ready()});
+  });
+}
+function lost(e){console.error(e);problem='Your watch list could not be reached, so the last change may not be saved. Try again in a moment.';if($('who').open)drawPeople();else openPeople()}
+function refreshWatch(){loadWatch();showWatch();if($('who').open)drawPeople();if(data&&onlyWatched)list()}
+const localWatch=()=>person()?.watch??store.get('watch',[]);
+
+// Without login, profiles live in this browser only. Stars made without one are kept under 'watch'.
+let people={now:null,list:[]};
+const person=()=>people.list.find(p=>p.id===people.now);
+const count=n=>`${n.toLocaleString('en-US')} ${n===1?'card':'cards'}`;
+function loadWatch(){
+  const p=store.get('profiles',null);
+  people=Array.isArray(p?.list)?p:{now:null,list:[]};
+  watch=new Set(account?account.watch:localWatch());
+}
+function saveWatch(){
+  const p=person();
+  if(p){p.watch=[...watch];store.set('profiles',people)}else store.set('watch',[...watch]);
+}
+function showWatch(){
+  $('me').textContent=joining?'Signing in':account?.name??person()?.name??(login?'Sign in':people.list.length?'Choose profile':'Create profile');
+  $('watched').textContent=`Watch list (${watch.size.toLocaleString('en-US')})`;
+  document.querySelectorAll('[data-star]').forEach(b=>{
+    const on=watch.has(b.dataset.star);b.setAttribute('aria-pressed',on);
+    b.textContent=b.id==='dstar'?(on?'★ On your watch list':'☆ Add to watch list'):on?'★':'☆';
+  });
+}
+async function star(id){
+  await joining;
+  if(account){
+    // One card at a time, so changes from two devices do not overwrite each other.
+    const f=await fire;
+    f.updateDoc(account.ref,{watch:watch.has(id)?f.arrayRemove(id):f.arrayUnion(id)}).catch(lost);
+    return;
+  }
+  watch.has(id)?watch.delete(id):watch.add(id);
+  saveWatch();showWatch();if(onlyWatched)list();
+}
+function usePerson(id){people.now=id;store.set('profiles',people);loadWatch();showWatch();if(data)redo()}
+let editing=null,removing=null;
+function drawAccount(){
+  const extra=localWatch().filter(id=>!watch.has(id)).length;
+  $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
+<p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} is on every device where you sign in.</p>${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+${removing==='account'?`<p>Delete your account on this site and its watch list?</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
+`${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
+}
+function drawPeople(){
+  if(account)return drawAccount();
+  const has=people.list.length;
+  $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${login?'Your profile':has?'Profiles':'Create a profile'}</h2>
+${login?`<p class="sub">Sign in to use your watch list on all your devices.</p><button class="btn main" data-in>Sign in with Google</button>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+${login?'<h3>Without signing in</h3>':''}
+<p class="sub">Each profile has its own watch list. Profiles are saved in this browser on this device, with no password.</p>
+${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li><span>Delete ${esc(p.name)} and its watch list of ${count(p.watch.length)}?</span><button class="btn" data-gone="${id}">Delete</button><button class="btn" data-keep>Keep</button></li>`:
+`<li><span>${esc(p.name)}<span class="sub">${count(p.watch.length)}${p.id===people.now?', in use':''}</span></span>${p.id===people.now?'':`<button class="btn" data-use="${id}">Use</button>`}<button class="btn" data-name="${id}" aria-label="Rename ${esc(p.name)}">Rename</button><button class="btn" data-ask="${id}" aria-label="Delete ${esc(p.name)}">Delete</button></li>`}).join('')}</ul>`:''}
+<form><label>${editing?'New name':has?'Add another profile':'Your name'}<input id="pname" maxlength="40" required autocomplete="off" value="${esc(people.list.find(p=>p.id===editing)?.name)}"></label><button class="btn">${editing?'Save name':'Create profile'}</button></form></div>`;
+}
+
+function price(){
+  for(const c of cards){
+    c.v=c.raw.map((p,i)=>conv(p,SHOPS[i][2]));
+    const v=c.v.filter(x=>x!=null);
+    c.hi=Math.max(...v);c.lo=Math.min(...v);c.gap=v.length>1?(c.hi/c.lo-1)*100:null;
+  }
+}
+function list(){
+  const words=plain($('q').value).split(/\s+/).filter(Boolean),set=$('set').value,fin=$('finish').value,ver=$('ver').value,rar=$('rar').value,span=$('span').value,min=parseFloat($('min').value)||0;
+  hits=cards.filter(c=>words.every(w=>c.text.includes(w))&&(!set||c.set===set)&&(!rar||(c.rar||'none')===rar)&&(!fin||c.fin===fin)&&(!ver||(ver==='any'?c.ver:ver==='regular'?!c.ver:c.ver.includes(ver)))&&(onlyWatched?watch.has(c.id):c.hi>=min-.005));
+  const chg=c=>span==='7'?c.d7:c.d30;
+  const key=$('sort').value,sign=$('dir').value==='asc'?1:-1,shop=SHOPS.findIndex(([k])=>k===key);
+  const by=shop>=0?c=>c.v[shop]:{price:c=>c.hi,gap:c=>c.gap,chg}[key];
+  // Cards with no value to sort by go last in both directions.
+  hits.sort(by?(a,b)=>{const x=by(a),y=by(b);return x==null?(y==null?0:1):y==null?-1:sign*(x-y)}:(a,b)=>sign*collate(a.name,b.name));
+  document.querySelectorAll('[data-by]').forEach(b=>{
+    if(b.dataset.by==='chg')b.textContent=span+' days';
+    if(b.dataset.by===key)b.parentNode.setAttribute('aria-sort',sign>0?'ascending':'descending');else b.parentNode.removeAttribute('aria-sort');
+  });
+  $('count').textContent=`${hits.length.toLocaleString('en-US')} ${onlyWatched?'watched ':''}${hits.length===1?'card':'cards'}`;
+  $('list').innerHTML=hits.slice(0,shown).map(c=>`<tr><td><button class="star" data-star="${esc(c.id)}" aria-pressed="${watch.has(c.id)}" aria-label="Watch ${esc(c.name)}">${watch.has(c.id)?'★':'☆'}</button></td>
+<td><button class="open" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(c.setName)} #${esc(c.num)}${[...(RAR[c.rar]?[RAR[c.rar]]:[]),...verNames(c),...(c.fin==='n'||c.ver.includes('l')?[]:[FIN[c.fin]])].map(n=>', '+n.toLowerCase()).join('')}</span></td>
+${c.v.map((v,i)=>`<td data-l="${SHOPS[i][1]}" class="${v==null?'none':c.gap!=null&&v===c.lo?'low':''}">${money(v)}</td>`).join('')}
+<td data-l="Gap">${c.gap==null?'<span class="none">–</span>':c.gap.toFixed(0)+'%'}</td><td data-l="${span} days">${pct(chg(c))}</td></tr>`).join('')
+  ||`<tr><td colspan="7" class="empty">${onlyWatched&&!watch.size?'Your watch list is empty. Press the star beside a card to add it.':'No cards match. Try a lower minimum price or clear the search.'}</td></tr>`;
+  $('more').hidden=hits.length<=shown;
+}
+const redo=()=>{shown=100;list()};
+
+let chart=null,range=90;
+async function open(id){
+  const c=cards.find(x=>x.id===id),dlg=$('dlg');
+  if(!c){if(dlg.open)dlg.close();return}
+  const img=/^[0-9a-f-]{36}$/.test(c.sf)?`<div><img alt="${esc(c.name)}" src="https://cards.scryfall.io/normal/front/${c.sf[0]}/${c.sf[1]}/${c.sf}.jpg"></div>`:'';
+  dlg.innerHTML=`<button class="close" aria-label="Close">×</button><div class="card ${img?'':'noimg'}">${img}<div><h2 id="dname">${esc(c.name)}</h2><span class="sub">${esc(c.setName)} #${esc(c.num)}, ${[...verNames(c),FIN[c.fin]].join(', ').toLowerCase()}${c.rar?', '+esc(c.rar):''}</span>
+<button class="btn" id="dstar" data-star="${esc(c.id)}"></button>
+<div class="shops">${SHOPS.map(([k,n],i)=>`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b><span id="u-${k}"></span></div>`).join('')}</div>
+<div class="ranges">${[[30,'30 days'],[90,'90 days'],[9999,'All']].map(([r,n])=>`<button class="btn" data-range="${r}" aria-pressed="${r===range}">${n}</button>`).join('')}</div>
+<div id="chart"><p class="sub">Loading history</p></div><details><summary>History as a table</summary><div class="hist" id="hist"></div></details></div></div>`;
+  dlg.querySelector('img')?.addEventListener('error',e=>{e.target.parentNode.remove();dlg.querySelector('.card').classList.add('noimg');draw()});
+  showWatch();
+  if(!dlg.open)dlg.showModal();
+  chart=null;
+  try{
+    const r=await fetch(`data/h/${id.slice(0,3)}.json`);if(!r.ok)throw 0;
+    const h=(await r.json())[id];
+    if(location.hash.slice(3)!==id)return;
+    chart=h;
+    for(const[k]of SHOPS)if(/^https:\/\//.test(h.u[k]||''))$('u-'+k).innerHTML=`<a href="${esc(h.u[k])}" target="_blank" rel="noopener">View at shop</a>`;
+    draw();
+  }catch{if($('chart'))$('chart').textContent='The price history did not load. Close this card and open it again.'}
+}
+function draw(){
+  const box=$('chart');if(!chart||!box)return;
+  const last=chart.d.at(-1),from=chart.d.findIndex(d=>d>last-range),days=chart.d.slice(from);
+  const S=SHOPS.filter(([k])=>chart[k]).map(([k,n,cu])=>({k,n,v:chart[k].slice(from).map(p=>conv(p,cu))}));
+  const all=S.flatMap(s=>s.v).filter(v=>v!=null);
+  if(!all.length){box.textContent='No prices in this period.';return}
+  const W=box.clientWidth,H=260,L=4,R=62,T=14,B=26;
+  let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.08||hi*.05;lo=Math.max(0,lo-pad);hi+=pad;
+  const mag=10**Math.floor(Math.log10((hi-lo)/3)),step=[1,2,5,10].map(m=>m*mag).find(s=>(hi-lo)/s<=5);
+  const x=d=>L+(W-L-R)*(days.length>1?(d-days[0])/(last-days[0]):.5),y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  let g='';for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${W-R+8}" y="${y(t)+4}">${t.toFixed(step<1?Math.ceil(-Math.log10(step)):0)}</text>`;
+  const n=W<480?2:3;for(let i=0;i<=n;i++){const d=Math.round(days[0]+(last-days[0])*i/n);g+=`<text x="${x(d)}" y="${H-6}" text-anchor="${i===0?'start':i===n?'end':'middle'}">${date(d,range>400&&last-days[0]>200?{month:'short',year:'numeric'}:{day:'numeric',month:'short'})}</text>`}
+  const paths=S.map(s=>{let p='',prev=null;s.v.forEach((v,i)=>{if(v==null)return;p+=(prev!=null&&days[i]-prev<=14?'L':'M')+x(days[i]).toFixed(1)+' '+y(v).toFixed(1);prev=days[i]});return`<path d="${p}" fill="none" stroke="var(--${s.k})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`}).join('');
+  box.innerHTML=`<svg role="img" aria-label="Price history in ${cur}">${g}${paths}<g id="cross"></g></svg><div id="tip" hidden></div>`;
+  const svg=box.firstChild,tip=$('tip');
+  svg.onpointermove=e=>{
+    const px=e.clientX-svg.getBoundingClientRect().left;let i=0;days.forEach((d,j)=>{if(Math.abs(x(d)-px)<Math.abs(x(days[i])-px))i=j});
+    const X=x(days[i]);
+    $('cross').innerHTML=`<line x1="${X}" x2="${X}" y1="${T}" y2="${H-B}" stroke="var(--soft)"/>`+S.map(s=>s.v[i]==null?'':`<circle cx="${X}" cy="${y(s.v[i])}" r="5" fill="var(--${s.k})" stroke="var(--bg)" stroke-width="2"/>`).join('');
+    tip.hidden=false;tip.innerHTML=`${date(days[i])}<br>`+S.map(s=>`<i style="--c:var(--${s.k})"></i>${s.n} ${money(s.v[i])}`).join('<br>');
+    tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,X>W/2?X-tip.offsetWidth-12:X+12))+'px';
+  };
+  svg.onpointerleave=()=>{tip.hidden=true;$('cross').innerHTML=''};
+  $('hist').innerHTML=`<table><tr><th>Date</th>${S.map(s=>`<th>${s.n}</th>`).join('')}</tr>${days.map((d,i)=>`<tr><td>${date(d)}</td>${S.map(s=>`<td>${money(s.v[i])}</td>`).join('')}</tr>`).reverse().join('')}</table>`;
+}
+const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)open(m[1]);else if($('dlg').open)$('dlg').close()};
+
+const FIELDS=['q','sort','dir','span','set','finish','ver','rar','min'];
+const save=()=>store.set('view',Object.fromEntries([...FIELDS,'cur'].map(i=>[i,$(i).value])));
+const firstDir=k=>k==='name'?'asc':'desc';
+$('sort').addEventListener('input',()=>{$('dir').value=firstDir($('sort').value)});
+document.querySelector('#prices thead').onclick=e=>{
+  const k=e.target.closest('[data-by]')?.dataset.by;if(!k||!data)return;
+  $('dir').value=$('sort').value!==k?firstDir(k):$('dir').value==='asc'?'desc':'asc';
+  $('sort').value=k;save();redo();
+};
+let timer;for(const i of FIELDS)$(i).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{save();redo()},i==='q'?120:0)});
+$('cur').onchange=()=>{const old=cur;cur=$('cur').value;$('min').value=Math.round((parseFloat($('min').value)||0)/data.rates[old]*data.rates[cur]*100)/100;save();price();redo()};
+$('watched').onclick=()=>{onlyWatched=!onlyWatched;$('watched').setAttribute('aria-pressed',onlyWatched);redo()};
+$('more').onclick=()=>{shown+=100;list()};
+$('list').onclick=e=>{
+  const s=e.target.closest('[data-star]'),o=e.target.closest('[data-open]');
+  if(s)star(s.dataset.star);
+  if(o)location.hash='c-'+o.dataset.open;
+};
+$('dlg').onclick=e=>{
+  if(e.target.id==='dstar')star(e.target.dataset.star);
+  const r=e.target.closest('[data-range]');
+  if(r){range=+r.dataset.range;$('dlg').querySelectorAll('[data-range]').forEach(b=>b.setAttribute('aria-pressed',b===r));draw()}
+  if(e.target===$('dlg')||e.target.closest('.close'))$('dlg').close();
+};
+$('dlg').addEventListener('close',()=>{chart=null;if(location.hash)history.replaceState(null,'',location.pathname+location.search)});
+function openPeople(){
+  editing=removing=null;drawPeople();$('who').showModal();
+  ($('who').querySelector('[data-in]')||(!account&&!people.list.length&&$('pname'))||$('who').querySelector('.close')).focus();
+  if(login)loadFire().catch(()=>{});    // ready before the button is pressed, or the browser blocks Google's window
+}
+$('me').onclick=()=>{problem='';openPeople()};
+async function signIn(){
+  problem='';
+  try{
+    const f=await loadFire();
+    await f.signInWithPopup(f.me,new f.GoogleAuthProvider());
+    $('who').close();
+  }catch(e){
+    if(/popup-closed|cancelled-popup/.test(e.code))return;
+    console.error(e);
+    problem=e.code==='auth/popup-blocked'?'The browser blocked the Google window. Allow pop-ups for this site and try again.':
+      e.code==='auth/unauthorized-domain'?`Login is not set up for ${location.hostname} yet. Add it under Authorized domains in Firebase.`:'Signing in did not work. Check your connection and try again.';
+    drawPeople();
+  }
+}
+async function erase(){
+  const f=await fire,user=f.me.currentUser,ref=account.ref;
+  try{
+    stopSync?.();stopSync=null;
+    await f.deleteDoc(ref);
+    await f.deleteUser(user).catch(()=>f.signOut(f.me));    // Google may want a fresh login to remove the user itself
+    $('who').close();
+  }catch(e){follow(f,user);lost(e)}
+}
+$('who').onclick=e=>{
+  if(e.target===$('who')||e.target.closest('.close'))return $('who').close();
+  const d=e.target.closest('button')?.dataset;if(!d)return;
+  if('in' in d)return signIn();
+  if('out' in d){fire.then(f=>f.signOut(f.me));return $('who').close()}
+  if('erase' in d)return erase();
+  if('bring' in d)return fire.then(f=>f.updateDoc(account.ref,{watch:f.arrayUnion(...localWatch())})).catch(lost);
+  if(d.use){usePerson(d.use);$('who').close()}
+  else if(d.name){editing=d.name;removing=null;drawPeople();$('pname').select()}
+  else if(d.ask){removing=d.ask;editing=null;drawPeople();$('who').querySelector('[data-keep]').focus()}
+  else if('keep' in d){removing=null;drawPeople()}
+  else if(d.gone){people.list=people.list.filter(p=>p.id!==d.gone);removing=null;usePerson(people.now===d.gone?null:people.now);drawPeople()}
+};
+$('who').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('pname').value.trim();if(!name)return;
+  if(editing){people.list.find(p=>p.id===editing).name=name;editing=null;store.set('profiles',people);showWatch();drawPeople();return}
+  // The first profile takes over the cards starred before there were profiles.
+  const first=!people.list.length,id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  people.list.push({id,name,watch:first?store.get('watch',[]):[]});
+  if(first)store.set('watch',[]);
+  usePerson(id);$('who').close();
+};
+// Another tab changed the watch list or the profiles.
+addEventListener('storage',e=>{if(e.key==='mtg-profiles'||e.key==='mtg-watch'){editing=removing=null;refreshWatch()}});
+loadWatch();showWatch();
+import('./login-config.js').then(m=>{
+  login=m.default;if(!login)return;
+  if(store.get('signed',false))joining=loadFire().catch(()=>{}).finally(()=>{joining=null;showWatch()});
+  showWatch();
+}).catch(()=>{});
+addEventListener('hashchange',route);addEventListener('resize',draw);
+
+fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+  data=d;
+  cards=d.cards.map(([id,name,set,num,rar,fin,sf,raw,c7,c30,ver=''])=>{const setName=d.sets[set]||set;return{id,name,set,setName,num,rar,fin,sf,raw,ver,d7:mean(c7),d30:mean(c30),text:plain(name+' '+setName+' '+set)}});
+  $('sample').hidden=!d.sample;
+  $('lead').textContent=`${d.min?`Cards worth $${d.min} or more`:'Cards of every rarity'} at Cardmarket, TCGplayer or Card Kingdom. Prices from ${date(Date.parse(d.date)/864e5)}.`;
+  for(const[k,n]of Object.entries(d.sets).sort((a,b)=>a[1].localeCompare(b[1])))$('set').add(new Option(n,k));
+  for(const[k,n]of Object.entries(VER))if(cards.some(c=>c.ver.includes(k)))$('ver').add(new Option(n,k));
+  for(const[k,n]of Object.entries(RAR))if(cards.some(c=>(c.rar||'none')===k))$('rar').add(new Option(n,k));
+  $('verbox').hidden=!cards.some(c=>c.ver);    // data from an older build has no versions
+  $('min').value=d.min;
+  const v=store.get('view',{});
+  if(v.rar==null)v.min=null;    // saved when only cards worth $5 or more were listed
+  const was={high:['price','desc'],low:['price','asc'],up:['chg','desc'],down:['chg','asc'],gap:['gap','desc'],name:['name','asc']}[v.sort];
+  if(was&&!v.dir)[v.sort,v.dir]=was;    // choices saved before there was an order to pick
+  for(const i of[...FIELDS,'cur'])if(v[i]!=null){$(i).value=v[i];if($(i).tagName==='SELECT'&&$(i).selectedIndex<0)$(i).selectedIndex=0}
+  if($('verbox').hidden)$('ver').value='';
+  cur=$('cur').value;price();list();route();
+}).catch(()=>{$('lead').textContent='The prices did not load.';$('list').innerHTML='<tr><td colspan="7" class="empty">Run build.py to create the price data, then reload this page.</td></tr>'});
+}</script>
+</body></html>

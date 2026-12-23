@@ -1,0 +1,54 @@
+name: Update prices
+
+on:
+  schedule:
+    - cron: "23 17 * * *"   # every day at 17:23 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write       # stores the price history as a release file
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update-prices
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+
+      - name: Restore older price history
+        run: |
+          if gh release view history >/dev/null 2>&1; then
+            gh release download history --pattern history.tar.gz
+            tar -xzf history.tar.gz -C site
+          fi
+
+      - run: python build.py
+
+      - name: Save price history
+        run: |
+          tar -czf history.tar.gz -C site data
+          gh release view history >/dev/null 2>&1 ||
+            gh release create history --title "Price history" --notes "Written by the daily update. Do not delete."
+          gh release upload history history.tar.gz --clobber
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
