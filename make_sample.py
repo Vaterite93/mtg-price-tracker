@@ -18,7 +18,7 @@ LAST = ["Archivist", "Leviathan", "Causeway", "Reliquary", "Pact", "Cartographer
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
+    (OUT / "sets").mkdir(parents=True, exist_ok=True)
     today = dt.date.today()
     dates = [(today - dt.timedelta(i)).isoformat() for i in range(89, -1, -1)]
     names = [f"{a} {b}" for a in FIRST for b in LAST]
@@ -53,6 +53,17 @@ def main():
                         ("SetList", [{"code": k, "name": v} for k, v in SETS.items()])):
         with gzip.open(OUT / f"{fname}.json.gz", "wt", encoding="utf-8") as f:
             json.dump({"meta": {"date": today.isoformat()}, "data": data}, f)
+    for code, name in SETS.items():
+        mine = {u: c["rarity"] for u, c in cards.items() if c["setCode"] == code}
+        sheet = lambda foil, **odds: {"foil": foil, "cards": {u: odds[r] for u, r in mine.items() if r in odds}}
+        booster = {"boosters": [{"weight": 7, "contents": {"uncommon": 4, "rare": 1, "foil": 1}},
+                                {"weight": 1, "contents": {"uncommon": 3, "rare": 2, "foil": 1}}],
+                   "sheets": {"uncommon": sheet(False, uncommon=1), "rare": sheet(False, rare=2, mythic=1),
+                              "foil": sheet(True, uncommon=8, rare=2, mythic=1)}}
+        box = {"category": "booster_box", "subtype": "play", "contents": {"sealed": [{"count": 30, "name": "Play Booster Pack"}]}}
+        with gzip.open(OUT / "sets" / f"{code}.json.gz", "wt", encoding="utf-8") as f:
+            json.dump({"data": {"code": code, "name": name, "releaseDate": today.isoformat(),
+                                "booster": {"play": booster}, "sealedProduct": [box]}}, f)
     (OUT / "ecb.xml").write_text(
         '<Envelope><Cube><Cube><Cube currency="USD" rate="1.15"/>'
         '<Cube currency="DKK" rate="7.46"/></Cube></Cube></Envelope>')
