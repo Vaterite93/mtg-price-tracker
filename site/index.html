@@ -47,6 +47,10 @@ header :focus-visible{outline-color:#fff}
 .filters label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
 .filters select,.filters input[type=number],.btn{height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
 #min{width:104px}#set{max-width:220px}
+.filters fieldset{border:0;margin:0;padding:0}.filters legend{padding:0;margin-bottom:4px;font-size:14px;color:var(--soft)}
+.ticks{display:flex;flex-wrap:wrap;column-gap:18px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px}
+.filters .ticks label{display:flex;align-items:center;gap:8px;min-height:42px;font-size:16px;color:var(--ink);cursor:pointer}
+.ticks input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:inherit}.ticks label:has(:disabled){cursor:not-allowed}
 .btn[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}
 #count{margin:0 0 8px;color:var(--soft);font-size:15px}
 table{width:100%;border-collapse:collapse}
@@ -81,12 +85,13 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
  #list td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;color:var(--soft)}
 }
 @media(max-width:700px){
- .filters label{flex:1 1 40%}.filters select,#min{width:100%;max-width:none}
+ .filters>label{flex:1 1 40%}.filters fieldset{flex:1 1 100%}.filters select,#min{width:100%;max-width:none}
 }
 </style>
 <main class="wrap">
 <section id="cardpage" aria-label="Cards">
 <div class="filters">
+<fieldset id="shops"><legend>Shops</legend><div class="ticks"><label><input type="checkbox" value="cm" checked>Cardmarket</label><label><input type="checkbox" value="tcg" checked>TCGplayer</label><label><input type="checkbox" value="ck" checked>Card Kingdom</label></div></fieldset>
 <label>Sort by<select id="sort"><option value="price">Highest shop price</option><option value="cm">Cardmarket price</option><option value="tcg">TCGplayer price</option><option value="ck">Card Kingdom price</option><option value="chg">Price change</option><option value="trend">Trend</option><option value="gap">Price gap</option><option value="name">Name</option></select></label>
 <label>Order<select id="dir"><option value="desc">Descending</option><option value="asc">Ascending</option></select></label>
 <label>Change over<select id="span"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">1 year</option><option value="730">2 years</option><option value="1095">3 years</option></select></label>
@@ -105,7 +110,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 <section id="deckpage" aria-label="Decks" hidden></section>
 <footer>
 <p>Cardmarket shows its price trend, TCGplayer its market price and Card Kingdom its own retail price, so a gap between them is a hint, not a guaranteed profit. Shipping, VAT and card condition are not included.</p>
-<p>The lowest price in each row is bold. Change is the average across the shops, each measured in its own currency. Under Trend, a card is spiking when that change is 10% or more over 7 days, and trending when it is 10% or more over 30 days. A card that is neither but moved 10% or more over 90 days is trending slow. From before June 2026 only TCGplayer prices are available, going back to February 2024. Conversion uses the latest European Central Bank rate.</p>
+<p>The lowest price in each row is bold. Change is the average across the shops you have ticked, each measured in its own currency. Under Trend, a card is spiking when that change is 10% or more over 7 days, and trending when it is 10% or more over 30 days. A card that is neither but moved 10% or more over 90 days is trending slow. From before June 2026 only TCGplayer prices are available, going back to February 2024. Conversion uses the latest European Central Bank rate.</p>
 <p>Prices come from <a href="https://mtgjson.com">MTGJSON</a>, older ones also from <a href="https://tcgcsv.com">TCGCSV</a>, and card images from <a href="https://scryfall.com">Scryfall</a>. This is unofficial fan content, not approved or endorsed by Wizards of the Coast.</p>
 </footer>
 </main>
@@ -184,7 +189,7 @@ const FIN={n:'Nonfoil',f:'Foil',e:'Etched'};
 const RAR={common:'Common',uncommon:'Uncommon',rare:'Rare',mythic:'Mythic',special:'Special',bonus:'Bonus',none:'Tokens and other'};
 const VER={x:'Extended art',s:'Showcase',b:'Borderless',a:'Full art',t:'Textless',r:'Retro frame',z:'Serialized',p:'Promo',l:'Special foil'};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('mtg-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('mtg-'+k,JSON.stringify(v))}catch{}}};
-let data,cards=[],shown=100,hits=[],watch=new Set(),decks={},onlyWatched=false,cur='USD';
+let data,cards=[],shown=100,hits=[],watch=new Set(),decks={},onlyWatched=false,cur='USD',on=SHOPS.map(()=>true);    // on: which shops are ticked
 const conv=(p,from)=>p==null?null:p/data.rates[from]*data.rates[cur];
 const money=v=>v==null?'–':new Intl.NumberFormat(cur==='USD'?'en-US':'da-DK',{style:'currency',currency:cur}).format(v);
 const pct=v=>v==null?'<span class="none">–</span>':Math.abs(v)<.05?'0.0%':`<span class="${v>0?'up':'down'}">${v>0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`;
@@ -201,6 +206,8 @@ const trendText=t=>t?`<span class="${t.by>0?'up':'down'}${t.span===7?' spike':''
 // From spiking up, through trending up, the slow ones and trending down, to spiking down.
 const trendRank=({trend:t})=>t&&t.by+Math.sign(t.by)*{7:2e9,30:1e9,90:0}[t.span];
 const mean=a=>{a=a.filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y)/a.length:null};
+// Average of one number per shop, over the ticked shops. Data from an older build has only the average of all shops.
+const average=v=>Array.isArray(v)?mean(v.filter((_,i)=>on[i])):on.every(Boolean)?v:null;
 const collate=new Intl.Collator('en').compare;
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const date=(n,o={day:'numeric',month:'short',year:'numeric'})=>new Date(n*864e5).toLocaleDateString('en-GB',{...o,timeZone:'UTC'});
@@ -303,14 +310,32 @@ ${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li>
 function price(){
   for(const c of cards){
     c.v=c.raw.map((p,i)=>conv(p,SHOPS[i][2]));
-    const v=c.v.filter(x=>x!=null);
-    c.hi=Math.max(...v);c.lo=Math.min(...v);c.gap=v.length>1?(c.hi/c.lo-1)*100:null;
+    c.lo=Math.min(...c.v.filter(x=>x!=null));    // at any shop, for the decks
   }
+  compare();
+}
+// Everything in the card list that depends on which shops are ticked.
+function compare(){
+  far={};
+  for(const c of cards){
+    const v=c.v.filter((x,i)=>x!=null&&on[i]);
+    c.hi=Math.max(...v);c.low=Math.min(...v);c.gap=v.length>1?(c.hi/c.low-1)*100:null;
+    c.d7=average(c.c7);c.d30=average(c.c30);c.d90=average(c.c90);c.trend=trend(c);
+  }
+}
+function showShops(){
+  const several=on.filter(Boolean).length>1,keys=SHOPS.map(([k])=>k);
+  document.querySelectorAll('#shops input').forEach((b,i)=>{b.checked=on[i];b.disabled=on[i]&&!several;b.parentNode.title=b.disabled?'At least one shop has to be ticked':''});
+  // A gap needs two shops.
+  const off=k=>k==='gap'?!several:keys.includes(k)&&!on[keys.indexOf(k)];
+  document.querySelectorAll('[data-by]').forEach(b=>{b.parentNode.hidden=off(b.dataset.by)});
+  for(const o of $('sort').options)o.hidden=o.disabled=off(o.value);
+  if(off($('sort').value))$('sort').value='price';
 }
 function list(){
   const words=plain($('q').value).split(/\s+/).filter(Boolean),set=$('set').value,fin=$('finish').value,ver=$('ver').value,rar=$('rar').value,span=$('span').value,min=parseFloat($('min').value)||0;
-  hits=cards.filter(c=>words.every(w=>c.text.includes(w))&&(!set||c.set===set)&&(!rar||(c.rar||'none')===rar)&&(!fin||c.fin===fin)&&(!ver||(ver==='any'?c.ver:ver==='regular'?!c.ver:c.ver.includes(ver)))&&(onlyWatched?watch.has(c.id):c.hi>=min-.005));
-  const far=older?.[span],chg=span==='7'?c=>c.d7:span==='30'?c=>c.d30:c=>far?.[c.i];
+  hits=cards.filter(c=>words.every(w=>c.text.includes(w))&&(!set||c.set===set)&&(!rar||(c.rar||'none')===rar)&&(!fin||c.fin===fin)&&(!ver||(ver==='any'?c.ver:ver==='regular'?!c.ver:c.ver.includes(ver)))&&c.hi>=0&&(onlyWatched?watch.has(c.id):c.hi>=min-.005));
+  const old=older?.[span]&&(far[span]??=older[span].map(average)),chg=span==='7'?c=>c.d7:span==='30'?c=>c.d30:c=>old?.[c.i];
   const key=$('sort').value,sign=$('dir').value==='asc'?1:-1,shop=SHOPS.findIndex(([k])=>k===key);
   const by=shop>=0?c=>c.v[shop]:{price:c=>c.hi,gap:c=>c.gap,chg,trend:trendRank}[key];
   // Cards with no value to sort by go last in both directions.
@@ -319,17 +344,17 @@ function list(){
     if(b.dataset.by==='chg')b.textContent=SPAN[span];
     if(b.dataset.by===key)b.parentNode.setAttribute('aria-sort',sign>0?'ascending':'descending');else b.parentNode.removeAttribute('aria-sort');
   });
-  $('count').textContent=`${hits.length.toLocaleString('en-US')} ${onlyWatched?'watched ':''}${hits.length===1?'card':'cards'}${span>30&&!far?'. '+olderNote:far&&!far.some(x=>x!=null)?`. There are no prices from ${SPAN[span]} ago yet. The oldest are from February 2024.`:''}`;
+  $('count').textContent=`${hits.length.toLocaleString('en-US')} ${onlyWatched?'watched ':''}${hits.length===1?'card':'cards'}${span>30&&!old?'. '+olderNote:old&&!old.some(x=>x!=null)?`. There are no prices from ${SPAN[span]} ago yet. ${on[1]?'The oldest are from February 2024.':'From before June 2026 there are only TCGplayer prices.'}`:''}`;
   $('list').innerHTML=hits.slice(0,shown).map(c=>`<tr><td><button class="star" data-star="${esc(c.id)}" aria-pressed="${watch.has(c.id)}" aria-label="Watch ${esc(c.name)}">${watch.has(c.id)?'★':'☆'}</button></td>
 <td><button class="open" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(c.setName)} #${esc(c.num)}${[...(RAR[c.rar]?[RAR[c.rar]]:[]),...verNames(c),...(c.fin==='n'||c.ver.includes('l')?[]:[FIN[c.fin]])].map(n=>', '+n.toLowerCase()).join('')}</span></td>
-${c.v.map((v,i)=>`<td data-l="${SHOPS[i][1]}" class="${v==null?'none':c.gap!=null&&v===c.lo?'low':''}">${money(v)}</td>`).join('')}
-<td data-l="Gap">${c.gap==null?'<span class="none">–</span>':c.gap.toFixed(0)+'%'}</td><td data-l="${SPAN[span]}">${pct(chg(c))}</td><td data-l="Trend">${trendText(c.trend)}</td></tr>`).join('')
-  ||`<tr><td colspan="8" class="empty">${onlyWatched&&!watch.size?'Your watch list is empty. Press the star beside a card to add it.':'No cards match. Try a lower minimum price or clear the search.'}</td></tr>`;
+${c.v.map((v,i)=>on[i]?`<td data-l="${SHOPS[i][1]}" class="${v==null?'none':c.gap!=null&&v===c.low?'low':''}">${money(v)}</td>`:'').join('')}
+${on.filter(Boolean).length>1?`<td data-l="Gap">${c.gap==null?'<span class="none">–</span>':c.gap.toFixed(0)+'%'}</td>`:''}<td data-l="${SPAN[span]}">${pct(chg(c))}</td><td data-l="Trend">${trendText(c.trend)}</td></tr>`).join('')
+  ||`<tr><td colspan="8" class="empty">${onlyWatched&&!watch.size?'Your watch list is empty. Press the star beside a card to add it.':`No cards match. Try a lower minimum price${on.every(Boolean)?'':', tick more shops'} or clear the search.`}</td></tr>`;
   $('more').hidden=hits.length<=shown;
 }
 const redo=()=>{shown=100;list();if($('span').value>30)loadOlder()};
 // Long changes are in their own file, fetched the first time they are asked for.
-let older=null,olderNote='Loading older prices';
+let older=null,far={},olderNote='Loading older prices';
 async function loadOlder(){
   if(older||loadOlder.busy)return;
   loadOlder.busy=true;
@@ -348,13 +373,15 @@ async function getHistory(name){
 }
 
 let chart=null,range=90;
+// Decks compare all the shops, so a card opened from one does too.
+const inCard=i=>on[i]||!!place;
 async function open(id){
   const c=cards.find(x=>x.id===id),dlg=$('dlg');
   if(!c){if(dlg.open)dlg.close();return}
   const img=/^[0-9a-f-]{36}$/.test(c.sf)?`<div><img alt="${esc(c.name)}" src="https://cards.scryfall.io/normal/front/${c.sf[0]}/${c.sf[1]}/${c.sf}.jpg"></div>`:'';
   dlg.innerHTML=`<button class="close" aria-label="Close">×</button><div class="card ${img?'':'noimg'}">${img}<div><h2 id="dname">${esc(c.name)}</h2><span class="sub">${esc(c.setName)} #${esc(c.num)}, ${[...verNames(c),FIN[c.fin]].join(', ').toLowerCase()}${c.rar?', '+esc(c.rar):''}</span>
 <button class="btn" id="dstar" data-star="${esc(c.id)}"></button>
-<div class="shops">${SHOPS.map(([k,n],i)=>`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b><span id="u-${k}"></span></div>`).join('')}</div>
+<div class="shops">${SHOPS.map(([k,n],i)=>inCard(i)?`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b><span id="u-${k}"></span></div>`:'').join('')}</div>
 <div class="ranges">${[30,90,180,365,730,1095].map(r=>[r,SPAN[r]]).map(([r,n])=>`<button class="btn" data-range="${r}" aria-pressed="${r===range}">${n}</button>`).join('')}</div>
 <div id="chart"><p class="sub">Loading history</p></div><div id="then"></div><details><summary>History as a table</summary><div class="hist" id="hist"></div></details></div></div>`;
   dlg.querySelector('img')?.addEventListener('error',e=>{e.target.parentNode.remove();dlg.querySelector('.card').classList.add('noimg');draw()});
@@ -365,12 +392,13 @@ async function open(id){
     const h=(await getHistory(id.slice(0,3)))[id];
     if(location.hash.slice(3)!==id)return;
     chart=h;
-    for(const[k]of SHOPS)if(/^https:\/\//.test(h.u[k]||''))$('u-'+k).innerHTML=`<a href="${esc(h.u[k])}" target="_blank" rel="noopener">View at shop</a>`;
+    for(const[k]of SHOPS)if($('u-'+k)&&/^https:\/\//.test(h.u[k]||''))$('u-'+k).innerHTML=`<a href="${esc(h.u[k])}" target="_blank" rel="noopener">View at shop</a>`;
     drawThen();draw();
   }catch{if($('chart'))$('chart').textContent='The price history did not load. Close this card and open it again.'}
 }
 // What each shop asked on a day long ago, and the change since then.
 function drawThen(){
+  const shops=SHOPS.filter((_,i)=>inCard(i));
   const days=chart.d,last=days.at(-1),now=k=>chart[k]?.findLast((p,i)=>p!=null&&days[i]>=last-3);
   const cell=(k,cu,span)=>{
     let best=null;
@@ -380,13 +408,13 @@ function drawThen(){
     if(!best||n!=null&&Math.max(n/best.p,best.p/n)>=100)return'<td class="none">–</td>';
     return`<td>${money(conv(best.p,cu))}<span class="sub">${n==null?'':pct((n/best.p-1)*100)}</span></td>`;
   };
-  $('then').innerHTML=`<h3>Earlier prices</h3><table><tr><th></th>${SHOPS.map(([,n])=>`<th>${n}</th>`).join('')}</tr>${[90,180,365,730,1095].map(s=>`<tr><th scope="row">${SPAN[s]} ago</th>${SHOPS.map(([k,,cu])=>cell(k,cu,s)).join('')}</tr>`).join('')}</table>
+  $('then').innerHTML=`<h3>Earlier prices</h3><table><tr><th></th>${shops.map(([,n])=>`<th>${n}</th>`).join('')}</tr>${[90,180,365,730,1095].map(s=>`<tr><th scope="row">${SPAN[s]} ago</th>${shops.map(([k,,cu])=>cell(k,cu,s)).join('')}</tr>`).join('')}</table>
 <p class="sub">The percentage is the change from then to now. Before June 2026 there are only TCGplayer prices, from February 2024.</p>`;
 }
 function draw(){
   const box=$('chart');if(!chart||!box)return;
   const last=chart.d.at(-1),from=chart.d.findIndex(d=>d>last-range),days=chart.d.slice(from);
-  const S=SHOPS.filter(([k])=>chart[k]).map(([k,n,cu])=>({k,n,v:chart[k].slice(from).map(p=>conv(p,cu))}));
+  const S=SHOPS.filter(([k],i)=>chart[k]&&inCard(i)).map(([k,n,cu])=>({k,n,v:chart[k].slice(from).map(p=>conv(p,cu))}));
   const all=S.flatMap(s=>s.v).filter(v=>v!=null);
   if(!all.length){box.textContent='No prices in this period.';return}
   const W=box.clientWidth,H=260,L=4,R=62,T=14,B=26;
@@ -556,7 +584,7 @@ const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)r
 };
 
 const FIELDS=['q','sort','dir','span','set','finish','ver','rar','min'];
-const save=()=>store.set('view',Object.fromEntries([...FIELDS,'cur'].map(i=>[i,$(i).value])));
+const save=()=>store.set('view',Object.fromEntries([...FIELDS,'cur'].map(i=>[i,$(i).value]).concat([['shops',SHOPS.filter((_,i)=>on[i]).map(([k])=>k)]])));
 const firstDir=k=>k==='name'?'asc':'desc';
 $('sort').addEventListener('input',()=>{$('dir').value=firstDir($('sort').value)});
 document.querySelector('#prices thead').onclick=e=>{
@@ -566,6 +594,7 @@ document.querySelector('#prices thead').onclick=e=>{
 };
 let timer;for(const i of FIELDS)$(i).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{save();redo()},i==='q'?120:0)});
 $('cur').onchange=()=>{const old=cur;cur=$('cur').value;$('min').value=Math.round((parseFloat($('min').value)||0)/data.rates[old]*data.rates[cur]*100)/100;save();price();redo();drawDecks()};
+$('shops').onchange=()=>{on=[...document.querySelectorAll('#shops input')].map(b=>b.checked);showShops();if(data){save();compare();redo()}};
 $('watched').onclick=()=>{onlyWatched=!onlyWatched;$('watched').setAttribute('aria-pressed',onlyWatched);redo()};
 $('more').onclick=()=>{shown+=100;list()};
 $('list').onclick=e=>{
@@ -648,7 +677,7 @@ addEventListener('hashchange',route);addEventListener('resize',draw);
 
 fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   data=d;
-  cards=d.cards.map(([id,name,set,num,rar,fin,sf,raw,c7,c30,ver='',d90=null],i)=>{const setName=d.sets[set]||set;const d7=mean(c7),d30=mean(c30);return{i,id,name,set,setName,num,rar,fin,sf,raw,ver,d7,d30,trend:trend({d7,d30,d90}),text:plain(name+' '+setName+' '+set)}});
+  cards=d.cards.map(([id,name,set,num,rar,fin,sf,raw,c7,c30,ver='',c90=null],i)=>{const setName=d.sets[set]||set;return{i,id,name,set,setName,num,rar,fin,sf,raw,ver,c7,c30,c90,text:plain(name+' '+setName+' '+set)}});
   $('sample').hidden=!d.sample;
   $('lead').textContent=`${d.min?`Cards worth $${d.min} or more`:'Cards of every rarity'} at Cardmarket, TCGplayer or Card Kingdom. Prices from ${date(Date.parse(d.date)/864e5)}.`;
   for(const[k,n]of Object.entries(d.sets).sort((a,b)=>a[1].localeCompare(b[1])))$('set').add(new Option(n,k));
@@ -661,6 +690,8 @@ fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   const was={high:['price','desc'],low:['price','asc'],up:['chg','desc'],down:['chg','asc'],gap:['gap','desc'],name:['name','asc']}[v.sort];
   if(was&&!v.dir)[v.sort,v.dir]=was;    // choices saved before there was an order to pick
   for(const i of[...FIELDS,'cur'])if(v[i]!=null){$(i).value=v[i];if($(i).tagName==='SELECT'&&$(i).selectedIndex<0)$(i).selectedIndex=0}
+  if(SHOPS.some(([k])=>v.shops?.includes(k)))on=SHOPS.map(([k])=>v.shops.includes(k));
+  showShops();
   if($('verbox').hidden)$('ver').value='';
   cur=$('cur').value;price();redo();route();showPage();
 }).catch(()=>{failed=true;drawDecks();$('lead').textContent='The prices did not load.';$('list').innerHTML='<tr><td colspan="8" class="empty">Run build.py to create the price data, then reload this page.</td></tr>'});

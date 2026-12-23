@@ -71,7 +71,10 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   times off the other shops, or suddenly jumps while they stay still. The limits
   are the `WRONG_` settings in `build.py`.
   Changes over 90 days or more also skip a price 100 or more times off today's.
-- **Trend** is worked out in the browser from the average change across the shops. A
+- **Shops** can be ticked on and off above the card list. The list then leaves out cards
+  without a price at the ticked shops, and works out the highest price, gap, change and
+  trend from those shops only. The card window follows it too. Decks always compare all three.
+- **Trend** is worked out in the browser from the average change across the ticked shops. A
   card is spiking at 10% or more over 7 days, and otherwise trending at 10% or more over
   30 days. A card that is neither but moved 10% or more over 90 days is trending
   slow. The limit is `MOVED` in `site/index.html`.
