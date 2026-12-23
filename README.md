@@ -49,7 +49,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `backfill.py` | Collected the older prices, once |
 | `site/index.html` | The whole website |
 | `site/login-config.js` | Which Firebase project handles login |
-| `firestore.rules` | Who can read and change saved watch lists |
+| `firestore.rules` | Who can read and change saved watch lists and decks |
 | `make_sample.py` | Writes made-up data for testing |
 | `.github/workflows/update.yml` | Runs the daily update and publishes the site |
 
@@ -75,10 +75,16 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 - **Versions** such as extended art, showcase and borderless come from MTGJSON's
   card details. A card can be more than one. Retro frame means the pre-2003 frame
   in a set released since, and special foil means surge, textured and similar.
+- **Decks:** paste a deck list on the Decks page to see what it costs at each shop,
+  and when each card is bought where it is cheapest. A line with a set code and number
+  is priced as that version, and `*F*` means foil. Other lines use the cheapest version,
+  leaving out tokens, art cards, oversized cards and gold-bordered or anniversary
+  replicas. The sideboard is counted and the maybeboard is not. Only the text of the
+  list is saved, so the totals follow the daily prices.
 - **Currency** conversion uses the European Central Bank's daily rate.
-- **Login** uses Google sign-in through Firebase. The watch list is stored in
-  Firestore and follows the person to every device where they sign in.
-- **Profiles** without login each have their own watch list. They are saved in the visitor's own
+- **Login** uses Google sign-in through Firebase. The watch list and decks are stored
+  in Firestore and follow the person to every device where they sign in.
+- **Profiles** without login each have their own watch list and decks. They are saved in the visitor's own
   browser, with no password, so they don't follow you to another device or browser,
   and clearing the browser's site data deletes them.
 

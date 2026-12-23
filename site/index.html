@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Magic card price tracker</title>
-<meta name="claude:search" content="A price tracker for trading cards. It lists cards of every rarity with prices from Cardmarket, TCGplayer and Card Kingdom side by side. People search, filter, sort by price, change or price gap, star cards to watch, and open a card for its price history chart.">
+<meta name="claude:search" content="A price tracker for trading cards. It lists cards of every rarity with prices from Cardmarket, TCGplayer and Card Kingdom side by side. People search, filter, sort by price, change or price gap, star cards to watch, paste deck lists to see what they cost, and open a card for its price history chart.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap">
 <style>
@@ -28,6 +28,9 @@ header h1{font-size:clamp(32px,5vw,46px)}
 header p{margin:8px 0 18px;color:#f3d3da}
 #q{width:100%;height:52px;border:0;border-radius:6px;padding:0 16px;background:#fff;color:#1f1114;font-size:18px}
 #q::placeholder{color:#75636a}
+nav{display:flex;gap:8px;margin-bottom:14px}
+nav a{display:grid;place-items:center;height:44px;padding:0 18px;border:1px solid #ffffff80;border-radius:6px;color:#fff;font-weight:600;text-decoration:none}
+nav a:hover{background:#ffffff1f}nav a[aria-current]{background:#fff;color:#4d0c1d}
 header :focus-visible{outline-color:#fff}
 #sample{background:#f7d774;color:#2b2005;padding-block:9px;font-weight:600}
 </style>
@@ -35,6 +38,7 @@ header :focus-visible{outline-color:#fff}
 <header><div class="wrap">
 <div class="top"><h1>Magic card price tracker</h1><button id="me">Create profile</button></div>
 <p id="lead">Loading prices</p>
+<nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a></nav>
 <input id="q" type="search" placeholder="Search by card or set name" aria-label="Search by card or set name" autocomplete="off">
 </div></header>
 
@@ -78,6 +82,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 }
 </style>
 <main class="wrap">
+<section id="cardpage" aria-label="Cards">
 <div class="filters">
 <label>Sort by<select id="sort"><option value="price">Highest shop price</option><option value="cm">Cardmarket price</option><option value="tcg">TCGplayer price</option><option value="ck">Card Kingdom price</option><option value="chg">Price change</option><option value="gap">Price gap</option><option value="name">Name</option></select></label>
 <label>Order<select id="dir"><option value="desc">Descending</option><option value="asc">Ascending</option></select></label>
@@ -93,6 +98,8 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 <p id="count" role="status"></p>
 <table id="prices"><thead><tr><th><span hidden>Watch</span></th><th><button class="by" data-by="name">Card</button></th><th><button class="by" data-by="cm">Cardmarket</button></th><th><button class="by" data-by="tcg">TCGplayer</button></th><th><button class="by" data-by="ck">Card Kingdom</button></th><th><button class="by" data-by="gap">Gap</button></th><th><button class="by" data-by="chg">7 days</button></th></tr></thead><tbody id="list"></tbody></table>
 <button class="btn more" id="more" hidden>Show 100 more</button>
+</section>
+<section id="deckpage" aria-label="Decks" hidden></section>
 <footer>
 <p>Cardmarket shows its price trend, TCGplayer its market price and Card Kingdom its own retail price, so a gap between them is a hint, not a guaranteed profit. Shipping, VAT and card condition are not included.</p>
 <p>The lowest price in each row is bold. Change is the average across the shops, each measured in its own currency. From before June 2026 only TCGplayer prices are available, going back to February 2024. Conversion uses the latest European Central Bank rate.</p>
@@ -101,6 +108,35 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 </main>
 
 <style>
+#deckpage{padding-block:24px 8px}#deckpage h2{font-size:32px;overflow-wrap:anywhere}#deckpage h3{font-size:18px;margin:28px 0 4px}
+.bar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;justify-content:space-between}
+.bar>div{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+#deckpage label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+#deckpage :is(input,select,textarea){border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;height:44px}
+#deckpage textarea{width:100%;height:min(420px,55vh);padding:12px;font:inherit;font-size:16px;line-height:1.5;resize:vertical}
+#deckpage form{display:grid;gap:16px;max-width:640px;margin-top:20px}#deckpage form .btn{justify-self:start}
+#deckpage .main{background:var(--mat);border-color:var(--mat);color:#fff}
+.back{display:inline-block;padding-block:10px;margin-top:-10px}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:22px 0 16px}
+.totals div{border-top:4px solid var(--c);padding-top:8px}.totals b{display:block;font-size:28px;font-stretch:88%}
+.note{border-left:4px solid var(--down);padding:4px 0 4px 14px;margin:18px 0}.note p,.note ul{margin:4px 0}
+.decks{list-style:none;margin:20px 0 0;padding:0}
+.decks li{border-top:1px solid var(--line)}
+.decks a{display:flex;gap:16px;justify-content:space-between;align-items:center;padding:14px 4px;color:var(--ink);text-decoration:none}
+.decks a:hover{background:var(--hover)}.decks b{font-size:18px;overflow-wrap:anywhere}.decks .worth{flex:none;text-align:right}
+.deck td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right;white-space:nowrap;vertical-align:top}
+.deck :is(td,th):first-child{text-align:left;white-space:normal;padding-left:0;width:44%}
+.deck :is(td,th):nth-child(2){text-align:right}
+.deck tbody tr:hover{background:var(--hover)}
+.pv{border:0;background:none;padding:0}.pv:hover{text-decoration:underline}
+@media(max-width:700px){
+ .totals{grid-template-columns:1fr 1fr;gap:16px}.totals b{font-size:23px}
+ .deck thead{display:none}
+ .deck tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .deck td,.deck :is(td,th):first-child,.deck :is(td,th):nth-child(2){border:0;padding:0;text-align:left;width:auto}
+ .deck td:first-child{grid-column:1/-1}.deck td:last-child{display:none}
+ .deck td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;color:var(--soft)}
+}
 dialog{width:min(960px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgb(30 5 12/.6)}
 .card{display:grid;grid-template-columns:240px 1fr;gap:28px;padding:28px}
@@ -145,7 +181,7 @@ const FIN={n:'Nonfoil',f:'Foil',e:'Etched'};
 const RAR={common:'Common',uncommon:'Uncommon',rare:'Rare',mythic:'Mythic',special:'Special',bonus:'Bonus',none:'Tokens and other'};
 const VER={x:'Extended art',s:'Showcase',b:'Borderless',a:'Full art',t:'Textless',r:'Retro frame',z:'Serialized',p:'Promo',l:'Special foil'};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('mtg-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('mtg-'+k,JSON.stringify(v))}catch{}}};
-let data,cards=[],shown=100,hits=[],watch=new Set(),onlyWatched=false,cur='USD';
+let data,cards=[],shown=100,hits=[],watch=new Set(),decks={},onlyWatched=false,cur='USD';
 const conv=(p,from)=>p==null?null:p/data.rates[from]*data.rates[cur];
 const money=v=>v==null?'–':new Intl.NumberFormat(cur==='USD'?'en-US':'da-DK',{style:'currency',currency:cur}).format(v);
 const pct=v=>v==null?'<span class="none">–</span>':Math.abs(v)<.05?'0.0%':`<span class="${v>0?'up':'down'}">${v>0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`;
@@ -156,7 +192,7 @@ const date=(n,o={day:'numeric',month:'short',year:'numeric'})=>new Date(n*864e5)
 
 const verNames=c=>[...c.ver].map(k=>VER[k]).filter(Boolean);
 
-// With login, the watch list is saved in Firestore as profiles/{user id}. Google's
+// With login, the watch list and decks are saved in Firestore as profiles/{user id}. Google's
 // code is only loaded for people who sign in or open the profile window.
 const SDK='https://www.gstatic.com/firebasejs/13.5.1/firebase-';
 let login=null,fire=null,account=null,joining=null,stopSync=null,problem='';
@@ -176,27 +212,30 @@ function follow(f,user){
     const ref=f.doc(f.store,'profiles',user.uid);
     stopSync=f.onSnapshot(ref,snap=>{
       if(!snap.exists()){
-        // A new account starts with the cards already watched on this device.
-        if(!snap.metadata.fromCache)f.setDoc(ref,{watch:localWatch()}).catch(lost);
+        // A new account starts with the cards and decks already saved on this device.
+        if(!snap.metadata.fromCache)f.setDoc(ref,{watch:localWatch(),decks:localDecks()}).catch(lost);
         return;
       }
-      account={ref,name:user.displayName||user.email||'My profile',email:user.email||'',watch:snap.data().watch??[]};
+      account={ref,name:user.displayName||user.email||'My profile',email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{}};
       problem='';refreshWatch();ready();
     },e=>{lost(e);f.signOut(f.me);ready()});
   });
 }
-function lost(e){console.error(e);problem='Your watch list could not be reached, so the last change may not be saved. Try again in a moment.';if($('who').open)drawPeople();else openPeople()}
-function refreshWatch(){loadWatch();showWatch();if($('who').open)drawPeople();if(data&&onlyWatched)list()}
+function lost(e){console.error(e);problem='Your saved cards and decks could not be reached, so the last change may not be saved. Try again in a moment.';if($('who').open)drawPeople();else openPeople()}
+function refreshWatch(){loadWatch();showWatch();if($('who').open)drawPeople();if(data&&onlyWatched)list();drawDecks()}
 const localWatch=()=>person()?.watch??store.get('watch',[]);
+const localDecks=()=>person()?person().decks??{}:store.get('decks',{});
 
-// Without login, profiles live in this browser only. Stars made without one are kept under 'watch'.
+// Without login, profiles live in this browser only. Stars made without one are kept under 'watch',
+// and decks made without one under 'decks'.
 let people={now:null,list:[]};
 const person=()=>people.list.find(p=>p.id===people.now);
-const count=n=>`${n.toLocaleString('en-US')} ${n===1?'card':'cards'}`;
+const count=(n,what='card')=>`${n.toLocaleString('en-US')} ${what}${n===1?'':'s'}`;
 function loadWatch(){
   const p=store.get('profiles',null);
   people=Array.isArray(p?.list)?p:{now:null,list:[]};
   watch=new Set(account?account.watch:localWatch());
+  decks={...account?account.decks:localDecks()};
 }
 function saveWatch(){
   const p=person();
@@ -221,23 +260,27 @@ async function star(id){
   watch.has(id)?watch.delete(id):watch.add(id);
   saveWatch();showWatch();if(onlyWatched)list();
 }
-function usePerson(id){people.now=id;store.set('profiles',people);loadWatch();showWatch();if(data)redo()}
+function usePerson(id){people.now=id;store.set('profiles',people);loadWatch();showWatch();if(data)redo();leaveForm();drawDecks()}
 let editing=null,removing=null;
+// Saved on this device but not yet in the account.
+const newWatch=()=>localWatch().filter(id=>!watch.has(id));
+const newDecks=()=>Object.fromEntries(Object.entries(localDecks()).filter(([id])=>!decks[id]));
 function drawAccount(){
-  const extra=localWatch().filter(id=>!watch.has(id)).length;
+  const cardsHere=newWatch().length,decksHere=Object.keys(newDecks()).length;
+  const extra=[...(cardsHere?[count(cardsHere)]:[]),...(decksHere?[count(decksHere,'deck')]:[])].join(' and ');
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
-<p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} is on every device where you sign in.</p>${problem?`<p class="bad" role="alert">${problem}</p>`:''}
-${removing==='account'?`<p>Delete your account on this site and its watch list?</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
-`${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
+<p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} and ${count(Object.keys(decks).length,'deck')} are on every device where you sign in.</p>${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+${removing==='account'?`<p>Delete your account on this site, with its watch list and decks?</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
+`${extra?`<button class="btn" data-bring>Add ${extra} saved on this device</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
 }
 function drawPeople(){
   if(account)return drawAccount();
   const has=people.list.length;
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${login?'Your profile':has?'Profiles':'Create a profile'}</h2>
-${login?`<p class="sub">Sign in to use your watch list on all your devices.</p><button class="btn main" data-in>Sign in with Google</button>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+${login?`<p class="sub">Sign in to use your watch list and decks on all your devices.</p><button class="btn main" data-in>Sign in with Google</button>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
 ${login?'<h3>Without signing in</h3>':''}
-<p class="sub">Each profile has its own watch list. Profiles are saved in this browser on this device, with no password.</p>
-${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li><span>Delete ${esc(p.name)} and its watch list of ${count(p.watch.length)}?</span><button class="btn" data-gone="${id}">Delete</button><button class="btn" data-keep>Keep</button></li>`:
+<p class="sub">Each profile has its own watch list and decks. Profiles are saved in this browser on this device, with no password.</p>
+${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li><span>Delete ${esc(p.name)} with its watch list of ${count(p.watch.length)} and ${count(Object.keys(p.decks??{}).length,'deck')}?</span><button class="btn" data-gone="${id}">Delete</button><button class="btn" data-keep>Keep</button></li>`:
 `<li><span>${esc(p.name)}<span class="sub">${count(p.watch.length)}${p.id===people.now?', in use':''}</span></span>${p.id===people.now?'':`<button class="btn" data-use="${id}">Use</button>`}<button class="btn" data-name="${id}" aria-label="Rename ${esc(p.name)}">Rename</button><button class="btn" data-ask="${id}" aria-label="Delete ${esc(p.name)}">Delete</button></li>`}).join('')}</ul>`:''}
 <form><label>${editing?'New name':has?'Add another profile':'Your name'}<input id="pname" maxlength="40" required autocomplete="off" value="${esc(people.list.find(p=>p.id===editing)?.name)}"></label><button class="btn">${editing?'Save name':'Create profile'}</button></form></div>`;
 }
@@ -350,7 +393,152 @@ function draw(){
   svg.onpointerleave=()=>{tip.hidden=true;$('cross').innerHTML=''};
   $('hist').innerHTML=`<table><tr><th>Date</th>${S.map(s=>`<th>${s.n}</th>`).join('')}</tr>${days.map((d,i)=>`<tr><td>${date(d)}</td>${S.map(s=>`<td>${money(s.v[i])}</td>`).join('')}</tr>`).reverse().join('')}</table>`;
 }
-const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)open(m[1]);else if($('dlg').open)$('dlg').close()};
+// Decks are saved as the text the person pasted, and matched with prices each time they are shown.
+let place='',failed=false,form=null,dropping=false;    // form: the id of the deck being changed, or 'new'
+const fold=s=>plain(s).replace(/[’‘`´]/g,"'").replace(/æ/g,'ae').replace(/\s*\/+\s*/g,' // ').replace(/\s+/g,' ').trim();
+// Printings that share a name with a card but can't be played as it, and often cost far less.
+const REPLICA=/Art Series|Oversized|World Championship Decks|Collectors' Edition|30th Anniversary Edition|Pro Tour Collector Set|Tokens|Front Cards|Minigames/;
+let names=null,fronts=null;
+function indexNames(){
+  names=new Map();fronts=new Map();
+  const put=(map,key,c)=>{const a=map.get(key);a?a.push(c):map.set(key,[c])};
+  for(const c of cards){
+    const[front,back]=c.name.split(' // ');
+    c.replica=!c.rar||REPLICA.test(c.setName)||front===back;
+    put(names,fold(c.name),c);
+    if(back)put(fronts,fold(front),c);
+  }
+}
+const HEADING=/^(commanders?|companions?|deck|main ?(?:deck|board)?|side ?board|maybe ?board|considering|tokens?|about|creatures?|lands?|instants?|sorcer(?:y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|spells?|others?)$/;
+const PART=[[/^commander/,'Commander'],[/^companion/,'Companion'],[/^(deck|main)/,'Main deck'],[/^side/,'Sideboard'],[/^(maybe|considering|token)/,'']];
+// One line of a list: "4 Lightning Bolt", "4x Lightning Bolt (M11) 149 *F*" or just the name.
+function readCard(line){
+  let qty=1,rest=line;
+  if(!names.has(fold(line))){
+    const before=line.match(/^(\d{1,4})(?:\s*x(?=\s))?\s+(.+)$/i),after=line.match(/^(.+?)\s+x\s?(\d{1,4})$/i);
+    if(before)[qty,rest]=[+before[1],before[2]];else if(after)[qty,rest]=[+after[2],after[1]];
+  }
+  const known=n=>names.has(fold(n))||fronts.has(fold(n));
+  let fin='',set='',num='';
+  if(!known(rest)){
+    rest=rest.replace(/\s*(?:\*(F|E)\*|[(\[](foil|etched)[)\]])/i,(_,a,b)=>{fin=(a||b)[0].toLowerCase();return''}).replace(/\s*\^[^^]*\^/g,'').trim();
+    const m=rest.match(/^(.+?)\s+([(\[])([a-z0-9]{2,6})[)\]]\s*#?([^\s\[]*)/i);
+    if(m&&(m[2]==='('||data.sets[m[3].toUpperCase()]))[,rest,,set,num]=m;
+    if(!known(rest))rest=rest.replace(/\s*\[[^\]]*\]\s*$|\s+#.*$/g,'');
+  }
+  return{qty,name:rest.trim(),fin,set:set.toUpperCase(),num:num.toLowerCase()};
+}
+// The printings a line can mean, and whether the exact one it asks for was found.
+function printings({name,fin,set,num}){
+  const key=fold(name),exact=names.get(key)??[],front=fronts.get(key)??[],all=[...exact,...front];
+  const real=[exact,front].map(a=>a.filter(c=>!c.replica)).find(a=>a.length)??all;
+  const finish=a=>{const hit=fin?a.filter(c=>c.fin===fin):set?a.filter(c=>c.fin==='n'):a;return hit.length?[hit,true]:[a,!fin]};
+  if(!set){const[found,ok]=finish(real);return{found,ok}}
+  const inSet=all.filter(c=>c.set===set),same=num?inSet.filter(c=>c.num.toLowerCase()===num):inSet;
+  const[found,ok]=finish(same.length?same:inSet.length?inSet:real);
+  return{found,ok:ok&&same.length>0};
+}
+function readDeck(text){
+  if(!names)indexNames();
+  const rows=[],bad=[];let part='Main deck',about=false;
+  for(let line of text.split(/\r?\n/)){
+    line=line.trim();
+    const title=line.replace(/^(\/\/|#)\s*/,'').replace(/\s*\(\d+\)$/,'').replace(/:$/,'').trim();
+    if(!line)continue;
+    if(HEADING.test(title.toLowerCase())){
+      about=/^about$/i.test(title);
+      part=PART.find(([re])=>re.test(title.toLowerCase()))?.[1]??part;
+      continue;
+    }
+    if(/^(\/\/|#)/.test(line)||about&&/^name\s/i.test(line))continue;
+    let where=part;
+    line=line.replace(/^SB:\s*/i,()=>{where='Sideboard';return''});
+    const want=readCard(line),{found,ok}=printings(want);
+    if(!where)continue;
+    if(!found.length){if(/^\d/.test(line)||!/(:|\(\d+\))$/.test(line))bad.push(line);continue}
+    const cheapest=i=>found.reduce((a,c)=>c.v[i]!=null&&(!a||c.v[i]<a.v[i])?c:a,null);
+    const at=SHOPS.map((_,i)=>cheapest(i)),card=found.reduce((a,c)=>c.lo<a.lo?c:a);
+    rows.push({qty:want.qty,part:where,card,at,ok,any:!want.set||!ok});
+  }
+  const sum=f=>rows.reduce((t,r)=>t+r.qty*f(r),0);
+  return{rows,bad,n:sum(()=>1),best:sum(r=>r.card.lo),
+    shops:SHOPS.map((_,i)=>({total:sum(r=>r.at[i]?.v[i]??0),missing:sum(r=>r.at[i]?0:1)}))};
+}
+async function saveDeck(id,deck){
+  await joining;
+  if(deck)decks[id]=deck;else delete decks[id];
+  if(account){
+    const f=await fire;
+    f.updateDoc(account.ref,{['decks.'+id]:deck??f.deleteField()}).catch(lost);
+    return;
+  }
+  const p=person();
+  if(p){p.decks=decks;store.set('profiles',people)}else store.set('decks',decks);
+}
+function leaveForm(){form=null;dropping=false}
+function showPage(){
+  const on=!!place;
+  $('deckpage').hidden=!on;$('cardpage').hidden=$('q').hidden=on;
+  $('tocards').toggleAttribute('aria-current',!on);$('todecks').toggleAttribute('aria-current',on);
+  if(on)drawDecks();
+}
+const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
+function drawDecks(){
+  if(!place||form&&$('decktext'))return;    // keep what is being typed
+  const box=$('deckpage'),id=place.slice(6),deck=place==='#decks'?null:decks[id];
+  if(form){
+    const old=form==='new'?null:decks[form];
+    box.innerHTML=`<h2>${old?'Edit deck':'Add a deck'}</h2><form><label>Deck name<input id="deckname" maxlength="60" required autocomplete="off" value="${esc(old?.name)}"></label>
+<label>Deck list, one card per line<textarea id="decktext" maxlength="20000" required spellcheck="false" placeholder="4 Lightning Bolt&#10;1 Sol Ring (C21) 263&#10;&#10;Sideboard&#10;2 Negate">${esc(old?.text)}</textarea></label>
+<p class="sub">Lists exported from Moxfield, Archidekt, MTG Arena and similar sites work. Add a set code and number, as in the example, to price that exact version, and *F* after it for foil. Other cards use the cheapest version.</p>
+<div class="bar"><div><button class="btn main">Save deck</button><button class="btn" type="button" data-cancel>Cancel</button></div></div></form>`;
+    $('deckname').focus();
+    return;
+  }
+  const money2=`<label>Currency<select id="deckcur">${['USD','EUR','DKK'].map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('')}</select></label>`;
+  if(!data){box.innerHTML=`<p class="empty">${failed?'The prices did not load. Reload the page to try again.':'Loading prices'}</p>`;return}
+  if(!deck){
+    const all=Object.entries(decks).sort((a,b)=>collate(a[1].name,b[1].name));
+    box.innerHTML=`<div class="bar"><h2>Decks</h2><div>${all.length?money2:''}<button class="btn main" data-new>Add deck</button></div></div>
+${all.length?`<ul class="decks">${all.map(([id,d])=>{const v=readDeck(d.text);return`<li><a href="#deck-${esc(id)}"><span><b>${esc(d.name)}</b><span class="sub">${count(v.n)}${v.bad.length?`, ${count(v.bad.length,'line')} not found`:''}</span></span><span class="worth"><b>${money(v.best)}</b><span class="sub">at the cheapest shops</span></span></a></li>`}).join('')}</ul>`:
+'<p class="empty">Paste a deck list to see what all its cards cost together.</p>'}`;
+    return;
+  }
+  const v=readDeck(deck.text),parts=['Commander','Companion','Main deck','Sideboard'].map(p=>[p,v.rows.filter(r=>r.part===p)]).filter(([,r])=>r.length);
+  const cell=(r,i)=>{const c=r.at[i],p=c?.v[i];return`<td data-l="${SHOPS[i][1]}" class="${c?p===r.card.lo?'low':'':'none'}">${c?`<button class="pv" data-open="${esc(c.id)}" title="${esc(version(c))}">${money(p*r.qty)}</button>${r.qty>1?`<span class="sub">${money(p)} each</span>`:''}`:'–'}</td>`};
+  box.innerHTML=`<a class="back" href="#decks">All decks</a><div class="bar"><h2>${esc(deck.name)}</h2><div>${money2}${dropping?`<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>`:`<button class="btn" data-edit>Edit</button><button class="btn" data-askdrop>Delete</button>`}</div></div>
+<div class="totals"><div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.best)}</b><span class="sub">${count(v.n)}</span></div>${SHOPS.map(([k,n],i)=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:'all cards'}</span></div>`}).join('')}</div>
+${v.bad.length?`<div class="note" role="status"><p><b>${count(v.bad.length,'line')} not counted.</b> There is no card with a price under ${v.bad.length===1?'this name':'these names'}. Check the spelling.</p><ul>${v.bad.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}
+${parts.map(([p,rows],i)=>`<h3>${p} (${rows.reduce((t,r)=>t+r.qty,0)})</h3><table class="deck"><thead><tr><th>Card</th>${SHOPS.map(([,n])=>`<th>${n}</th>`).join('')}<th>Cheapest</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.qty} × <button class="open" data-open="${esc(r.card.id)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span></td>${SHOPS.map((_,i)=>cell(r,i)).join('')}<td>${money(r.card.lo*r.qty)}</td></tr>`).join('')}</tbody></table>`).join('')}
+${v.rows.some(r=>r.any)?'<p class="sub">For cards without a set in your list, each shop shows its own cheapest version, so the shops may show different ones. Press a price to see which.</p>':''}`;
+}
+$('deckpage').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset,id=place.slice(6),redraw=()=>{$('deckpage').innerHTML='';drawDecks()};
+  if(d.open)location.hash='c-'+d.open;
+  else if('new' in d){form='new';redraw()}
+  else if('edit' in d){form=id;redraw()}
+  else if('cancel' in d){leaveForm();redraw()}
+  else if('askdrop' in d){dropping=true;redraw();$('deckpage').querySelector('[data-keepdeck]').focus()}
+  else if('keepdeck' in d){dropping=false;redraw()}
+  else if('drop' in d){dropping=false;saveDeck(id,null);location.hash='decks'}
+};
+$('deckpage').onchange=e=>{if(e.target.id==='deckcur'){$('cur').value=e.target.value;$('cur').onchange();$('deckcur').focus()}};
+$('deckpage').onsubmit=async e=>{
+  e.preventDefault();
+  const name=$('deckname').value.trim(),text=$('decktext').value.trim();if(!name||!text)return;
+  const id=form==='new'?'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6):form;
+  await saveDeck(id,{name,text});
+  leaveForm();$('deckpage').innerHTML='';
+  if(place==='#deck-'+id)drawDecks();else location.hash='deck-'+id;
+};
+
+const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
+  if($('dlg').open)$('dlg').close();
+  const to=/^#deck(s|-\w+)$/.test(location.hash)?location.hash:'';
+  if(to!==place){place=to;leaveForm();scrollTo(0,0)}
+  showPage();
+};
 
 const FIELDS=['q','sort','dir','span','set','finish','ver','rar','min'];
 const save=()=>store.set('view',Object.fromEntries([...FIELDS,'cur'].map(i=>[i,$(i).value])));
@@ -362,7 +550,7 @@ document.querySelector('#prices thead').onclick=e=>{
   $('sort').value=k;save();redo();
 };
 let timer;for(const i of FIELDS)$(i).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{save();redo()},i==='q'?120:0)});
-$('cur').onchange=()=>{const old=cur;cur=$('cur').value;$('min').value=Math.round((parseFloat($('min').value)||0)/data.rates[old]*data.rates[cur]*100)/100;save();price();redo()};
+$('cur').onchange=()=>{const old=cur;cur=$('cur').value;$('min').value=Math.round((parseFloat($('min').value)||0)/data.rates[old]*data.rates[cur]*100)/100;save();price();redo();drawDecks()};
 $('watched').onclick=()=>{onlyWatched=!onlyWatched;$('watched').setAttribute('aria-pressed',onlyWatched);redo()};
 $('more').onclick=()=>{shown+=100;list()};
 $('list').onclick=e=>{
@@ -376,7 +564,7 @@ $('dlg').onclick=e=>{
   if(r){range=+r.dataset.range;$('dlg').querySelectorAll('[data-range]').forEach(b=>b.setAttribute('aria-pressed',b===r));draw()}
   if(e.target===$('dlg')||e.target.closest('.close'))$('dlg').close();
 };
-$('dlg').addEventListener('close',()=>{chart=null;if(location.hash)history.replaceState(null,'',location.pathname+location.search)});
+$('dlg').addEventListener('close',()=>{chart=null;if(/^#c-/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+place)});
 function openPeople(){
   editing=removing=null;drawPeople();$('who').showModal();
   ($('who').querySelector('[data-in]')||(!account&&!people.list.length&&$('pname'))||$('who').querySelector('.close')).focus();
@@ -412,7 +600,11 @@ $('who').onclick=e=>{
   if('in' in d)return signIn();
   if('out' in d){fire.then(f=>f.signOut(f.me));return $('who').close()}
   if('erase' in d)return erase();
-  if('bring' in d)return fire.then(f=>f.updateDoc(account.ref,{watch:f.arrayUnion(...localWatch())})).catch(lost);
+  if('bring' in d)return fire.then(f=>{
+    const cards=newWatch(),add=Object.fromEntries(Object.entries(newDecks()).map(([id,deck])=>['decks.'+id,deck]));
+    if(cards.length)add.watch=f.arrayUnion(...cards);
+    return f.updateDoc(account.ref,add);
+  }).catch(lost);
   if(d.use){usePerson(d.use);$('who').close()}
   else if(d.name){editing=d.name;removing=null;drawPeople();$('pname').select()}
   else if(d.ask){removing=d.ask;editing=null;drawPeople();$('who').querySelector('[data-keep]').focus()}
@@ -423,14 +615,14 @@ $('who').onsubmit=e=>{
   e.preventDefault();
   const name=$('pname').value.trim();if(!name)return;
   if(editing){people.list.find(p=>p.id===editing).name=name;editing=null;store.set('profiles',people);showWatch();drawPeople();return}
-  // The first profile takes over the cards starred before there were profiles.
+  // The first profile takes over the cards and decks saved before there were profiles.
   const first=!people.list.length,id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  people.list.push({id,name,watch:first?store.get('watch',[]):[]});
-  if(first)store.set('watch',[]);
+  people.list.push({id,name,watch:first?store.get('watch',[]):[],decks:first?store.get('decks',{}):{}});
+  if(first){store.set('watch',[]);store.set('decks',{})}
   usePerson(id);$('who').close();
 };
-// Another tab changed the watch list or the profiles.
-addEventListener('storage',e=>{if(e.key==='mtg-profiles'||e.key==='mtg-watch'){editing=removing=null;refreshWatch()}});
+// Another tab changed the watch list, the decks or the profiles.
+addEventListener('storage',e=>{if(e.key==='mtg-profiles'||e.key==='mtg-watch'||e.key==='mtg-decks'){editing=removing=null;refreshWatch()}});
 loadWatch();showWatch();
 import('./login-config.js').then(m=>{
   login=m.default;if(!login)return;
@@ -455,7 +647,7 @@ fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   if(was&&!v.dir)[v.sort,v.dir]=was;    // choices saved before there was an order to pick
   for(const i of[...FIELDS,'cur'])if(v[i]!=null){$(i).value=v[i];if($(i).tagName==='SELECT'&&$(i).selectedIndex<0)$(i).selectedIndex=0}
   if($('verbox').hidden)$('ver').value='';
-  cur=$('cur').value;price();redo();route();
-}).catch(()=>{$('lead').textContent='The prices did not load.';$('list').innerHTML='<tr><td colspan="7" class="empty">Run build.py to create the price data, then reload this page.</td></tr>'});
+  cur=$('cur').value;price();redo();route();showPage();
+}).catch(()=>{failed=true;drawDecks();$('lead').textContent='The prices did not load.';$('list').innerHTML='<tr><td colspan="7" class="empty">Run build.py to create the price data, then reload this page.</td></tr>'});
 }</script>
 </body></html>
