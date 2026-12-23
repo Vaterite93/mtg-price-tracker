@@ -73,7 +73,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   Changes over 90 days or more also skip a price 100 or more times off today's.
 - **Trend** is worked out in the browser from the average change across the shops. A
   card is spiking at 10% or more over 7 days, and otherwise trending at 10% or more over
-  30 days. The limit is `MOVED` in `site/index.html`.
+  30 days. A card that is neither but moved 10% or more over 90 days is trending
+  slow. The limit is `MOVED` in `site/index.html`.
 - **Foils** and etched cards are listed separately from the nonfoil version.
 - **Versions** such as extended art, showcase and borderless come from MTGJSON's
   card details. A card can be more than one. Retro frame means the pre-2003 frame
