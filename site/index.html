@@ -138,14 +138,14 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 .deck :is(td,th):nth-child(2){text-align:right}
 .deck tbody tr:hover{background:var(--hover)}
 .pv{border:0;background:none;padding:0}.pv:hover{text-decoration:underline}
-.totals.three{grid-template-columns:repeat(3,1fr)}.set{color:var(--ink);font-weight:650;font-size:17px;text-decoration:none}.set:hover{text-decoration:underline}.sub.up{color:var(--up)}.sub.down{color:var(--down)}
+.totals.three{grid-template-columns:repeat(3,1fr)}.boxes tbody tr{position:relative}.set::after{content:"";position:absolute;inset:0}.cardbar{margin:28px 0 4px}#boxpage .cardbar h3{margin:0}.set{color:var(--accent);font-weight:650;font-size:17px;text-decoration:none}.boxes tr:hover .set{text-decoration:underline}.sub.up{color:var(--up)}.sub.down{color:var(--down)}
 @media(max-width:700px){
  .totals{grid-template-columns:1fr 1fr;gap:16px}.totals b{font-size:23px}
  .deck thead{display:none}
  .deck tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
  .deck td,.deck :is(td,th):first-child,.deck :is(td,th):nth-child(2){border:0;padding:0;text-align:left;width:auto}
  .deck td:first-child{grid-column:1/-1}.deck td:last-child{display:none}
- .totals.three{grid-template-columns:1fr}.deck.box td:last-child{display:block}.deck.box td{white-space:normal}.deck.box td[data-l=Chance]{grid-column:1/-1}
+ .totals.three{grid-template-columns:1fr}.deck.box td:last-child{display:block}.deck.box td{white-space:normal}.boxes td:nth-child(2):last-child{grid-column:1/-1}.deck.box td[data-l="Pull rate"] .sub{display:inline;margin-left:8px}.deck.box td[data-l="Pull rate"]{grid-column:1/-1}
  .deck td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;color:var(--soft)}
 }
 dialog{width:min(960px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
@@ -694,35 +694,65 @@ function drawBoxes(){
     if(data&&!boostersFailed)loadBoosters();
     box.innerHTML=`<p class="empty">${failed||boostersFailed?'The booster boxes did not load. Reload the page to try again.':'Loading booster boxes'}</p>`;return;
   }
-  const curs=`<label>Cards counted<select id="boxcount"><option value="">Worth ${money(conv(1,'USD'))} or more</option><option value="all"${everyCard?' selected':''}>Every card</option></select></label><label>Currency<select id="boxcur">${['USD','EUR','DKK'].map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('')}</select></label>`;
+  const pick=(id,label,all,now)=>`<label>${label}<select id="${id}">${all.map(([k,n])=>`<option value="${k}"${k===now?' selected':''}>${n}</option>`).join('')}</select></label>`;
+  const curs=pick('boxshop','Shop',[['','All shops'],...SHOPS],boxShop)+pick('boxcount','Cards counted',[['',`Worth ${money(conv(1,'USD'))} or more`],['all','Every card']],everyCard?'all':'')+pick('boxcur','Currency',['USD','EUR','DKK'].map(c=>[c,c]),cur);
+  const seen=SHOPS.map((s,i)=>[...s,i]).filter(([k])=>!boxShop||k===boxShop);    // the shops shown, with their place in SHOPS
   const b=boosters.find(b=>place==='#box-'+b.set);
   if(!b){
     box.innerHTML=`<div class="bar"><h2>Booster boxes</h2><div>${curs}</div></div>
-<p class="sub">What the cards in a box of Play Boosters are worth on average, and what the box costs, at each shop. The value uses the prices the shop charges, so a value above the cost is not a sure profit.</p>
-${boosters.length?`<table class="deck box"><thead><tr><th>Set</th>${SHOPS.map(([,n])=>`<th>${n}</th>`).join('')}</tr></thead><tbody>${boosters.map(b=>{const size=b.packs;return`<tr><td><a class="set" href="#box-${esc(b.set)}">${esc(b.name)}</a><span class="sub">${size?`Box of ${size} packs${b.topper.length?' and a box topper':''}`:'Box size not known, so this is one pack'}</span></td>${boxValue(b).map((v,i)=>`<td data-l="${SHOPS[i][1]}">${money(v.box)}<span class="sub">${money(v.pack)} per pack</span>${costText(v)}</td>`).join('')}</tr>`}).join('')}</tbody></table>`:'<p class="empty">There are no Play Booster boxes in the data yet.</p>'}`;
+<p class="sub">What the cards in a box of Play Boosters are worth on average, and what the box costs. Press a set to see its cards and how often you pull them. The value uses the prices the shop charges, so a value above the cost is not a sure profit.</p>
+${boosters.length?`<table class="deck box boxes"><thead><tr><th>Set</th>${seen.map(([,n])=>`<th>${n}</th>`).join('')}</tr></thead><tbody>${boosters.map(b=>{const size=b.packs,value=boxValue(b);return`<tr><td><a class="set" href="#box-${esc(b.set)}">${esc(b.name)}</a><span class="sub">${size?`Box of ${size} packs${b.topper.length?' and a box topper':''}`:'Box size not known, so this is one pack'}</span></td>${seen.map(([,n,,i])=>`<td data-l="${n}">${money(value[i].box)}<span class="sub">${money(value[i].pack)} per pack</span>${costText(value[i])}</td>`).join('')}</tr>`}).join('')}</tbody></table>`:'<p class="empty">There are no Play Booster boxes in the data yet.</p>'}`;
     return;
   }
-  const size=b.packs,value=boxValue(b);
-  // How many of each card a box has on average.
-  const top=[...b.cards.map(x=>({c:x.c,inBox:x.n*(size||1),chance:packs(x.n)})),...b.topper.map(x=>({c:x.c,inBox:x.n,chance:x.n>=1?'Box topper':`Box topper, 1 in ${Math.round(1/x.n).toLocaleString('en-US')}`}))]
-    .map(x=>({...x,adds:x.inBox*(mean(x.c.v)??0)})).sort((x,y)=>y.adds-x.adds);
-  const sum=a=>a.reduce((t,x)=>t+(everyCard||mean(x.c.v)>=conv(1,'USD')?x.adds:0),0),rare=size?sum(top.filter(x=>x.inBox<.1))/sum(top)*100:0;
+  const size=b.packs,value=boxValue(b),dollar=conv(1,'USD');
+  // Every card, with how many a box has on average and what they add to its value at the shops shown.
+  const odds=n=>`${n<.001?'under 0.1':(n*100).toFixed(1)}%`;
+  const all=[...b.cards.map(x=>({c:x.c,inBox:x.n*(size||1),pull:packs(x.n),sub:x.n<1?odds(x.n)+' per pack':''})),
+    ...b.topper.map(x=>({c:x.c,inBox:x.n,pull:x.n>=1?'In every box':`1 in ${Math.round(1/x.n).toLocaleString('en-US')} boxes`,sub:'box topper'}))]
+    .map(x=>{const v=seen.map(([,,,i])=>x.c.v[i]).filter(p=>p!=null&&(everyCard||p>=dollar));return{...x,counted:everyCard||v.length>0,adds:v.length?x.inBox*mean(v):null}})
+    .filter(x=>x.counted);
+  const sum=a=>a.reduce((t,x)=>t+x.adds,0),rare=size?sum(all.filter(x=>x.inBox<.1))/sum(all)*100:0;
+  const{by,dir}=boxSort,sign=dir==='asc'?1:-1,shop=seen.find(([k])=>k===by);
+  const worth=shop?x=>x.c.v[shop[3]]:by==='pull'?x=>x.inBox:x=>x.adds;
+  all.sort(by==='name'?(x,y)=>sign*collate(x.c.name,y.c.name):(x,y)=>{const m=worth(x),n=worth(y);return m==null?(n==null?0:1):n==null?-1:sign*(m-n)});
+  const now=shop||by==='name'||by==='pull'?by:'adds';
+  const adds=size?'Adds to a box':'Adds to a pack',head=(k,n)=>`<th${k===now?` aria-sort="${sign>0?'ascending':'descending'}"`:''}><button class="by" data-boxby="${k}">${n}</button></th>`;
   box.innerHTML=`<a class="back" href="#boxes">All booster boxes</a><div class="bar"><h2>${esc(b.name)}</h2><div>${curs}</div></div>
 <p class="sub">${size?`Average value of the cards in a box of ${size} Play Boosters${b.topper.length?' and one box topper':''}.`:'Average value of the cards in one Play Booster. The size of the box is not known.'}</p>
-<div class="totals three">${SHOPS.map(([k,n],i)=>{const v=value[i];return`<div style="--c:var(--${k})">${n}<b>${money(v.box)}</b>${size?`<span class="sub">${money(v.pack)} per pack</span>${costText(v)}`:''}${everyCard?'':`<span class="sub">${money(v.all)} if you count every card</span>`}${v.none>=.05?`<span class="sub">without ${v.none.toFixed(1)} cards per pack it has no price for</span>`:''}</div>`}).join('')}</div>
+<div class="totals three">${seen.map(([k,n,,i])=>{const v=value[i];return`<div style="--c:var(--${k})">${n}<b>${money(v.box)}</b>${size?`<span class="sub">${money(v.pack)} per pack</span>${costText(v)}`:''}${everyCard?'':`<span class="sub">${money(v.all)} if you count every card</span>`}${v.none>=.05?`<span class="sub">without ${v.none.toFixed(1)} cards per pack it has no price for</span>`:''}</div>`}).join('')}</div>
 <p class="sub">This is an average over many ${size?'boxes':'packs'}. ${rare>=1?`About ${rare.toFixed(0)}% of it comes from cards that turn up in fewer than 1 in 10 boxes, so most boxes hold less. `:''}It uses the prices shops charge, and you would normally get less for selling the cards.</p>
-<h3>Cards that add the most</h3><table class="deck box"><thead><tr><th>Card</th><th>Chance</th>${SHOPS.map(([,n])=>`<th>${n}</th>`).join('')}</tr></thead><tbody>${top.slice(0,30).map(({c,chance})=>`<tr><td><button class="open" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(version(c))}</span></td><td data-l="Chance">${chance}</td>${c.v.map((v,i)=>`<td data-l="${SHOPS[i][1]}" class="${v==null?'none':''}">${money(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+<div class="bar cardbar"><h3>${count(all.length)} ${everyCard?'you can pull':`worth ${money(dollar)} or more`}</h3><div>${pick('boxby','Sort by',[['adds',adds],['pull','Pull rate'],...seen.map(([k,n])=>[k,n+' price']),['name','Name']],now)}${pick('boxdir','Order',[['desc','Descending'],['asc','Ascending']],dir)}</div></div>
+<table class="deck box"><thead><tr>${head('name','Card')}${head('pull','Pull rate')}${seen.map(([k,n])=>head(k,n)).join('')}${head('adds',adds)}</tr></thead><tbody>${all.slice(0,boxShown).map(x=>`<tr><td><button class="open" data-open="${esc(x.c.id)}">${esc(x.c.name)}</button><span class="sub">${esc(version(x.c))}</span></td><td data-l="Pull rate">${x.pull}${x.sub?`<span class="sub">${x.sub}</span>`:''}</td>${seen.map(([,n,,i])=>`<td data-l="${n}" class="${x.c.v[i]==null?'none':''}">${money(x.c.v[i])}</td>`).join('')}<td data-l="${adds}">${money(x.adds)}</td></tr>`).join('')}</tbody></table>
+${all.length>boxShown?'<button class="btn more" data-boxmore>Show 100 more</button>':''}
+<p class="sub">Pull rate is how often a card turns up on average. What a card adds is its price times how many a box has on average${seen.length>1?', using the average price of the shops':''}.</p>`;
 }
-$('boxpage').onclick=e=>{const b=e.target.closest('[data-open]');if(b)location.hash='c-'+b.dataset.open};
+let boxShop=store.get('boxshop',''),boxSort=store.get('boxsort',{by:'adds',dir:'desc'}),boxShown=100;
+function sortBox(by,dir){boxSort={by,dir};store.set('boxsort',boxSort);boxShown=100;drawBoxes()}
+$('boxpage').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.open)location.hash='c-'+d.open;
+  else if(d.boxby){
+    const same=b.parentNode.hasAttribute('aria-sort');
+    sortBox(d.boxby,same&&boxSort.dir===firstDir(d.boxby)?(boxSort.dir==='asc'?'desc':'asc'):firstDir(d.boxby));
+    $('boxpage').querySelector(`[data-boxby=${d.boxby}]`).focus();
+  }
+  else if('boxmore' in d){const n=boxShown;boxShown+=100;drawBoxes();$('boxpage').querySelectorAll('[data-open]')[n]?.focus()}
+};
 $('boxpage').onchange=e=>{
-  if(e.target.id==='boxcount'){everyCard=!!e.target.value;store.set('everycard',everyCard);drawBoxes();$('boxcount').focus()}
-  if(e.target.id==='boxcur'){$('cur').value=e.target.value;$('cur').onchange();$('boxcur').focus()}
+  const{id,value}=e.target;
+  if(id==='boxshop'){boxShop=value;store.set('boxshop',boxShop);drawBoxes()}
+  if(id==='boxcount'){everyCard=!!value;store.set('everycard',everyCard);boxShown=100;drawBoxes()}
+  if(id==='boxcur'){$('cur').value=value;$('cur').onchange()}
+  if(id==='boxby')sortBox(value,firstDir(value));
+  if(id==='boxdir')sortBox(boxSort.by,value);
+  $(id).focus();
 };
 
 const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
   if($('dlg').open)$('dlg').close();
   const to=/^#(deck(s|-\w+)|box(es|-\w+))$/.test(location.hash)?location.hash:'';
-  if(to!==place){place=to;leaveForm();scrollTo(0,0)}
+  if(to!==place){place=to;boxShown=100;leaveForm();scrollTo(0,0)}
   showPage();
 };
 

@@ -97,7 +97,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   box when it has one. Other kinds of booster are left out.
 - **What a box costs** is Cardmarket's price trend, TCGplayer's market price (through TCGCSV) and
   Card Kingdom's retail price. Cards under $1 are left out of the value unless the visitor picks
-  every card, because they add up to a lot but are hard to sell. When one can't be downloaded, the box shows no price for that shop that day.
+  every card, because they add up to a lot but are hard to sell. The boxes can be shown for one
+  shop, and pressing a set lists its cards with their prices, pull rates and share of the value. When one can't be downloaded, the box shows no price for that shop that day.
 - **Currency** conversion uses the European Central Bank's daily rate.
 - **Login** uses Google sign-in through Firebase. The watch list and decks are stored
   in Firestore and follow the person to every device where they sign in.
