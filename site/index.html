@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Magic card price tracker</title>
+<title>Vaterite Deck of Many Things</title>
 <meta name="claude:search" content="A price tracker for trading cards. It lists cards of every rarity with prices from Cardmarket, TCGplayer and Card Kingdom side by side. People search, filter, sort by price, change or price gap, star cards to watch, paste deck lists to see what they cost, and open a card for its price history chart.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&family=Marcellus&display=swap">
 <style>
-:root{color-scheme:light dark;--mat:light-dark(#6d1128,#4d0c1d);--bg:light-dark(#fff,#1d1316);--ink:light-dark(#1f1114,#f6ecee);
---soft:light-dark(#6c5a5e,#b9a5a9);--line:light-dark(#e6dcde,#3d2c30);--hover:light-dark(#fbf3f4,#291b1f);--accent:light-dark(#8f1734,#f08ba0);
+:root{color-scheme:light dark;--mat:#434854;--bg:light-dark(#fff,#1a1c22);--ink:light-dark(#1f1114,#f1eee8);
+--soft:light-dark(#5b5f6a,#a9aeba);--line:light-dark(#dddfe4,#3a3f4a);--hover:light-dark(#f4f5f7,#242730);--accent:light-dark(#8f1734,#f08ba0);
 --cm:light-dark(#2a63c9,#4f86e8);--tcg:light-dark(#d1561f,#dd6a2e);--ck:light-dark(#12937a,#1c9d84);--up:light-dark(#0c7a45,#5fce94);--down:light-dark(#b3261e,#ff9488)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -20,26 +20,31 @@ button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}
 </style></head><body>
 
 <style>
-header{background:var(--mat);color:#fff;padding-block:28px 24px}
-header h1{font-size:clamp(32px,5vw,46px)}
-.top{display:flex;gap:16px;justify-content:space-between;align-items:start}
+header{background:#2c3039;color:#fff;padding-bottom:20px}
+.banner{display:grid;place-items:center;height:clamp(132px,17vw,208px);margin-bottom:18px;
+background:url(crystals-left.svg) left/auto 100% no-repeat,url(crystals-right.svg) right/auto 100% no-repeat,radial-gradient(ellipse at center,#5a6070,#434854 55%,#2c3039)}
+.banner h1{max-width:min(52%,15em);text-align:center;font:400 clamp(23px,2.6vw + 17px,58px)/1.1 Marcellus,Georgia,serif;color:#f3ead6}
+@media (max-width:700px){.banner{background-position:left -110px top,right -110px top,center}.banner h1{max-width:62%}}
+.bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+.bar #q{order:1;margin-top:6px}
 #me{flex:none;max-width:45%;height:44px;padding:0 14px;border:1px solid #ffffff80;border-radius:6px;background:none;color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #me:hover{background:#ffffff1f}
-header p{margin:8px 0 18px;color:#f3d3da}
+header p{margin:12px 0 0;color:#d5d8e0}
 #q{width:100%;height:52px;border:0;border-radius:6px;padding:0 16px;background:#fff;color:#1f1114;font-size:18px}
 #q::placeholder{color:#75636a}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+nav{display:flex;flex-wrap:wrap;gap:8px}
 nav a{display:grid;place-items:center;height:44px;padding:0 18px;border:1px solid #ffffff80;border-radius:6px;color:#fff;font-weight:600;text-decoration:none}
-nav a:hover{background:#ffffff1f}nav a[aria-current]{background:#fff;color:#4d0c1d}
+nav a:hover{background:#ffffff1f}nav a[aria-current]{background:#f3ead6;color:#2c3039}
+@media (max-width:700px){nav{width:100%}.bar #q{flex:1;order:0;margin:0}#me{order:1;height:52px;max-width:40%}}
 header :focus-visible{outline-color:#fff}
 #sample{background:#f7d774;color:#2b2005;padding-block:9px;font-weight:600}
 </style>
 <div id="sample" hidden><div class="wrap">These cards and prices are made up to show how the site works.</div></div>
-<header><div class="wrap">
-<div class="top"><h1>Magic card price tracker</h1><button id="me">Create profile</button></div>
+<header><div class="banner"><h1>Vaterite Deck of Many Things</h1></div>
+<div class="wrap">
+<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
+<input id="q" type="search" placeholder="Search cards or sets" aria-label="Search by card or set name" autocomplete="off"></div>
 <p id="lead">Loading prices</p>
-<nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#boxes" id="toboxes">Booster boxes</a></nav>
-<input id="q" type="search" placeholder="Search by card or set name" aria-label="Search by card or set name" autocomplete="off">
 </div></header>
 
 <style>
