@@ -125,6 +125,10 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 #deckpage textarea{width:100%;height:min(420px,55vh);padding:12px;font:inherit;font-size:16px;line-height:1.5;resize:vertical}
 #deckpage form{display:grid;gap:16px;max-width:640px;margin-top:20px}#deckpage form .btn{justify-self:start}
 #deckpage .main{background:var(--mat);border-color:var(--mat);color:#fff}
+.tabs{display:flex;gap:20px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.tabs a{padding:10px 0;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}.tabs a:hover{color:var(--ink)}
+.tabs [aria-current]{color:var(--ink);font-weight:650;border-color:var(--accent)}
+#deckpage .bad{color:var(--down);font-weight:600}
 .back{display:inline-block;padding-block:10px;margin-top:-10px}
 .totals{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:22px 0 16px}
 .totals div{border-top:4px solid var(--c);padding-top:8px}.totals b{display:block;font-size:28px;font-stretch:88%}
@@ -258,7 +262,7 @@ function follow(f,user){
         else{restoring=false;showWatch();drawDecks();ready()}    // no connection; this runs again once there is one
         return;
       }
-      restoring=false;account={ref,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{}};
+      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{}};
       problem='';refreshWatch();ready();
     },e=>{restoring=false;lost(e);f.signOut(f.me);ready()});
   });
@@ -333,7 +337,7 @@ function drawAccount(){
   const extra=newWatch().length,left=decksHere();
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
 <p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} and ${count(Object.keys(decks).length,'deck')} are on every device where you sign in.</p>${problem?`<p class="bad" role="alert">${problem}</p>`:''}
-${removing==='account'?`<p>Delete your account on this site, with its watch list and decks?</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
+${removing==='account'?`<p>Delete your account on this site, with its watch list and decks? Your public decks are removed too.</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
 `${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}${left?`<button class="btn" data-move>Move ${count(left,'deck')} from this browser to your account</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
 }
 function drawPeople(){
@@ -549,18 +553,76 @@ function readDeck(text){
   return{rows,bad,n:sum(()=>1),best:sum(r=>r.card.lo),
     shops:SHOPS.map((_,i)=>({total:sum(r=>r.at[i]?.v[i]??0),missing:sum(r=>r.at[i]?0:1)}))};
 }
-async function saveDeck(id,deck){
+async function saveDeck(id,deck,failed=lost){
   await joining;
+  const was=decks[id]?.share;
   if(deck)decks[id]=deck;else delete decks[id];
   if(account){
-    const f=await fire;
-    f.updateDoc(account.ref,{['decks.'+id]:deck??f.deleteField()}).catch(lost);
+    // A public deck has a copy that anyone can read, under the id in "share". Both change together.
+    const f=await fire,all=f.writeBatch(f.store),copy=id=>f.doc(f.store,'shared',id);
+    all.update(account.ref,{['decks.'+id]:deck??f.deleteField()});
+    if(was&&was!==deck?.share)all.delete(copy(was));
+    if(deck?.share)all.set(copy(deck.share),{owner:account.uid,name:deck.name,text:deck.text,at:f.serverTimestamp()});
+    all.commit().catch(failed);
     return;
   }
   const p=person();
   if(p){p.decks=decks;store.set('profiles',people)}else store.set('decks',decks);
 }
-function leaveForm(){form=null;dropping=false}
+// Making a deck private removes its public copy, so the old link stops working for good.
+let shareProblem='';
+async function setPublic(id,on){
+  const{name,text}=decks[id];
+  shareProblem='';
+  await saveDeck(id,on?{name,text,share:[...crypto.getRandomValues(new Uint8Array(20))].map(b=>(b%36).toString(36)).join('')}:{name,text},e=>{
+    console.error(e);
+    shareProblem=e.code==='permission-denied'?'Public decks are not set up on this site yet, so nothing was changed.':'That did not work, so nothing was changed. Check your connection and try again.';
+    drawDecks();
+  });
+  drawDecks();
+}
+
+// Public decks are read straight from Firestore's web address, so visitors don't have to load Google's code.
+const PAGE=50;
+let found=null,foundMore=false,foundProblem='';    // the list of public decks, or the one that is open
+async function firestore(path,body){
+  const r=await fetch(`https://firestore.googleapis.com/v1/projects/${login.projectId}/databases/(default)/documents${path}?key=${login.apiKey}`,body&&{method:'POST',body:JSON.stringify(body)});
+  if(!r.ok)throw r.status;
+  return r.json();
+}
+const readShared=({name,fields:f})=>({id:name.split('/').pop(),name:f.name.stringValue,text:f.text.stringValue,at:f.at.timestampValue});
+async function findPublic(more){
+  const here=place,last=more&&found.at(-1);
+  if(findPublic.busy===here)return;
+  findPublic.busy=here;foundProblem='';
+  let got=null,problem='';
+  try{
+    if(here==='#publicdecks'){
+      const rows=await firestore(':runQuery',{structuredQuery:{from:[{collectionId:'shared'}],orderBy:[{field:{fieldPath:'at'},direction:'DESCENDING'}],limit:PAGE,
+        ...last&&{startAt:{values:[{timestampValue:last.at}],before:false}}}});
+      got=rows.filter(r=>r.document).map(r=>readShared(r.document));
+    }else got=readShared(await firestore('/shared/'+here.slice(8)));
+  }catch(e){console.error(e);problem=e===404?'This deck is private or has been deleted.':e===403?'Public decks are not set up on this site yet.':'The public decks could not be reached. Try again in a moment.'}
+  if(findPublic.busy===here)findPublic.busy=null;
+  if(place!==here)return;
+  foundProblem=problem;
+  if(got){foundMore=got.length===PAGE;found=more?[...found,...got]:got}
+  drawDecks();
+}
+const deckTabs=mine=>`<div class="tabs"><a href="#decks"${mine?' aria-current="page"':''}>My decks</a><a href="#publicdecks"${mine?'':' aria-current="page"'}>Public decks</a></div>`;
+const deckRows=(all,to)=>`<ul class="decks">${all.map(([id,d])=>{const v=readDeck(d.text);return`<li><a href="#${to}-${esc(id)}"><span><b>${esc(d.name)}</b><span class="sub">${count(v.n)}${v.bad.length?`, ${count(v.bad.length,'line')} not found`:''}${d.share?', public':''}</span></span><span class="worth"><b>${money(v.best)}</b><span class="sub">at the cheapest shops</span></span></a></li>`}).join('')}</ul>`;
+function drawPublic(){
+  const box=$('deckpage'),list=place==='#publicdecks';
+  const say=t=>`<p class="empty" role="status">${t}</p>`;
+  if(!data||!login){box.innerHTML=say(failed?'The prices did not load. Reload the page to try again.':data&&login===false?'This site has no public decks.':'Loading prices');return}
+  if(!found&&!foundProblem)findPublic();
+  if(list)box.innerHTML=`${deckTabs(false)}<div class="bar"><h2>Public decks</h2><div>${found?.length?currencyPick():''}</div></div>
+<p class="sub">Decks that people have chosen to show to everyone, latest first.</p>
+${foundProblem?`<p class="bad" role="alert">${foundProblem}</p>`:''}${found?.length?deckRows(found.map(d=>[d.id,d]),'public')+(foundMore?`<button class="btn more" data-more>Show more decks</button>`:''):foundProblem?'':say(found?'No one has made a deck public yet.':'Loading public decks')}`;
+  else if(found)drawDeck(found,'<a class="back" href="#publicdecks">All public decks</a>','','<p class="sub">Public deck. Only the person who made it can change it.</p>');
+  else box.innerHTML=`<a class="back" href="#publicdecks">All public decks</a>${say(foundProblem||'Loading deck')}`;
+}
+function leaveForm(){form=null;dropping=false;shareProblem=''}
 function showPage(){
   const box=/^#box/.test(place),deck=!!place&&!box;
   $('deckpage').hidden=!deck;$('boxpage').hidden=!box;$('cardpage').hidden=$('q').hidden=!!place;
@@ -570,7 +632,9 @@ function showPage(){
 const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
 let deckSort=store.get('decksort',{by:'',dir:'desc'});
 function sortDeck(by,dir){deckSort={by,dir};store.set('decksort',deckSort);drawDecks()}
+const currencyPick=()=>`<label>Currency<select id="deckcur">${['USD','EUR','DKK'].map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('')}</select></label>`;
 function drawDecks(){
+  if(/^#public/.test(place))return drawPublic();
   if(!/^#deck/.test(place)||form&&$('decktext'))return;    // keep what is being typed
   const box=$('deckpage'),id=place.slice(6),deck=place==='#decks'?null:decks[id];
   if(form){
@@ -582,21 +646,30 @@ function drawDecks(){
     $('deckname').focus();
     return;
   }
-  const money2=`<label>Currency<select id="deckcur">${['USD','EUR','DKK'].map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('')}</select></label>`;
   if(!data){box.innerHTML=`<p class="empty">${failed?'The prices did not load. Reload the page to try again.':'Loading prices'}</p>`;return}
   if(!deck){
     const left=account?decksHere():0;
     const note=left?`<div class="note"><p><b>${count(left,'deck')} made without signing in ${left===1?'is':'are'} still saved in this browser.</b> Anyone who uses this browser can see ${left===1?'it':'them'}. Move ${left===1?'it':'them'} to keep ${left===1?'it':'them'} private.</p><p><button class="btn" data-move>Move to my account</button></p></div>`:
       restoring?'<p class="sub" role="status">Getting your account.</p>':
-      account?'<p class="sub">Only you can see these decks, when you are signed in.</p>':
+      account?'<p class="sub">Only you can see your decks, except the ones you make public.</p>':
       `<p class="sub">Decks made without signing in are saved in this browser, where anyone who uses it can see them.${login?' Sign in to keep your decks private.':''}</p>${login?'<button class="btn" data-signin>Sign in</button>':''}`;
     const all=Object.entries(decks).sort((a,b)=>collate(a[1].name,b[1].name));
-    box.innerHTML=`<div class="bar"><h2>Decks</h2><div>${all.length?money2:''}<button class="btn main" data-new>Add deck</button></div></div>
+    box.innerHTML=`${login?deckTabs(true):''}<div class="bar"><h2>${login?'My decks':'Decks'}</h2><div>${all.length?currencyPick():''}<button class="btn main" data-new>Add deck</button></div></div>
 ${note}
-${all.length?`<ul class="decks">${all.map(([id,d])=>{const v=readDeck(d.text);return`<li><a href="#deck-${esc(id)}"><span><b>${esc(d.name)}</b><span class="sub">${count(v.n)}${v.bad.length?`, ${count(v.bad.length,'line')} not found`:''}</span></span><span class="worth"><b>${money(v.best)}</b><span class="sub">at the cheapest shops</span></span></a></li>`}).join('')}</ul>`:
+${all.length?deckRows(all,'deck'):
 '<p class="empty">Paste a deck list to see what all its cards cost together.</p>'}`;
     return;
   }
+  const link=`#public-${deck.share}`;
+  const who=account?`<label>Who can see it<select id="deckwho"><option value="">Private</option><option value="1"${deck.share?' selected':''}>Public</option></select></label>`:'';
+  const about=`${shareProblem?`<p class="bad" role="alert">${shareProblem}</p>`:''}${deck.share?`<p class="sub">Anyone can view this deck under <a href="#publicdecks">Public decks</a> or with <a href="${esc(link)}">its link</a>. Your name is not shown. <button class="btn" data-copy="${esc(link)}">Copy link</button></p>`:
+    account?'<p class="sub">Only you can see this deck.</p>':login&&!restoring?'<p class="sub">Sign in to be able to make this deck public.</p>':''}`;
+  const buttons=dropping?'<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>':'<button class="btn" data-edit>Edit</button><button class="btn" data-askdrop>Delete</button>';
+  drawDeck(deck,'<a class="back" href="#decks">All decks</a>',who+buttons,about);
+}
+// One deck with its totals and cards. The controls and the text about it depend on whose deck it is.
+function drawDeck(deck,back,controls,about){
+  const box=$('deckpage');
   const v=readDeck(deck.text),parts=['Commander','Companion','Main deck','Sideboard'].map(p=>[p,v.rows.filter(r=>r.part===p)]).filter(([,r])=>r.length);
   const{by,dir}=deckSort,sign=dir==='asc'?1:-1,shop=SHOPS.findIndex(([k])=>k===by);
   // The amounts shown in the row, so four copies count as four.
@@ -607,7 +680,7 @@ ${all.length?`<ul class="decks">${all.map(([id,d])=>{const v=readDeck(d.text);re
   const pick=(id,label,all,now)=>`<label>${label}<select id="${id}">${all.map(([k,n])=>`<option value="${k}"${k===now?' selected':''}>${n}</option>`).join('')}</select></label>`;
   const sorting=pick('deckby','Sort by',[['','Deck list'],['best','Cheapest price'],...SHOPS.map(([k,n])=>[k,n+' price']),['name','Name']],by)+(by?pick('deckdir','Order',[['desc','Descending'],['asc','Ascending']],dir):'');
   const cell=(r,i)=>{const c=r.at[i],p=c?.v[i];return`<td data-l="${SHOPS[i][1]}" class="${c?p===r.card.lo?'low':'':'none'}">${c?`<button class="pv" data-open="${esc(c.id)}" title="${esc(version(c))}">${money(p*r.qty)}</button>${r.qty>1?`<span class="sub">${money(p)} each</span>`:''}`:'–'}</td>`};
-  box.innerHTML=`<a class="back" href="#decks">All decks</a><div class="bar"><h2>${esc(deck.name)}</h2><div>${sorting}${money2}${dropping?`<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>`:`<button class="btn" data-edit>Edit</button><button class="btn" data-askdrop>Delete</button>`}</div></div>
+  box.innerHTML=`${back}<div class="bar"><h2>${esc(deck.name)}</h2><div>${sorting}${currencyPick()}${controls}</div></div>${about}
 <div class="totals"><div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.best)}</b><span class="sub">${count(v.n)}</span></div>${SHOPS.map(([k,n],i)=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:'all cards'}</span></div>`}).join('')}</div>
 ${v.bad.length?`<div class="note" role="status"><p><b>${count(v.bad.length,'line')} not counted.</b> There is no card with a price under ${v.bad.length===1?'this name':'these names'}. Check the spelling.</p><ul>${v.bad.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}
 ${parts.map(([p,rows],i)=>`<h3>${p} (${rows.reduce((t,r)=>t+r.qty,0)})</h3><table class="deck"><thead><tr>${head('name','Card')}${SHOPS.map(([k,n])=>head(k,n)).join('')}${head('best','Cheapest')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.qty} × <button class="open" data-open="${esc(r.card.id)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span></td>${SHOPS.map((_,i)=>cell(r,i)).join('')}<td>${money(r.card.lo*r.qty)}</td></tr>`).join('')}</tbody></table>`).join('')}
@@ -622,6 +695,8 @@ $('deckpage').onclick=e=>{
     sortDeck(d.deckby,deckSort.by!==d.deckby?firstDir(d.deckby):deckSort.dir==='asc'?'desc':'asc');
     $('deckpage').querySelectorAll('[data-deckby]')[n].focus();
   }
+  else if('more' in d){b.disabled=true;findPublic(true)}
+  else if(d.copy)navigator.clipboard.writeText(location.href.split('#')[0]+d.copy).then(()=>{b.textContent='Link copied'},()=>{b.textContent='Could not copy'});
   else if('move' in d)moveDecks();
   else if('signin' in d)$('me').click();
   else if('new' in d){form='new';redraw()}
@@ -634,13 +709,15 @@ $('deckpage').onclick=e=>{
 $('deckpage').onchange=e=>{
   if(e.target.id==='deckby'){sortDeck(e.target.value,firstDir(e.target.value));$('deckby').focus()}
   if(e.target.id==='deckdir'){sortDeck(deckSort.by,e.target.value);$('deckdir').focus()}
+  if(e.target.id==='deckwho'){setPublic(place.slice(6),!!e.target.value).then(()=>$('deckwho')?.focus())}
   if(e.target.id==='deckcur'){$('cur').value=e.target.value;$('cur').onchange();$('deckcur').focus()}
 };
 $('deckpage').onsubmit=async e=>{
   e.preventDefault();
   const name=$('deckname').value.trim(),text=$('decktext').value.trim();if(!name||!text)return;
   const id=form==='new'?newDeckId():form;
-  await saveDeck(id,{name,text});
+  const share=decks[id]?.share;
+  await saveDeck(id,{name,text,...share&&{share}});
   leaveForm();$('deckpage').innerHTML='';
   if(place==='#deck-'+id)drawDecks();else location.hash='deck-'+id;
 };
@@ -751,8 +828,8 @@ $('boxpage').onchange=e=>{
 
 const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
   if($('dlg').open)$('dlg').close();
-  const to=/^#(deck(s|-\w+)|box(es|-\w+))$/.test(location.hash)?location.hash:'';
-  if(to!==place){place=to;boxShown=100;leaveForm();scrollTo(0,0)}
+  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+))$/.test(location.hash)?location.hash:'';
+  if(to!==place){place=to;boxShown=100;leaveForm();found=null;foundProblem='';scrollTo(0,0)}
   showPage();
 };
 
@@ -805,10 +882,13 @@ async function signIn(){
   }
 }
 async function erase(){
-  const f=await fire,user=f.me.currentUser,ref=account.ref;
+  const f=await fire,user=f.me.currentUser,ref=account.ref,shared=account.decks;
   try{
     stopSync?.();stopSync=null;
-    await f.deleteDoc(ref);
+    const all=f.writeBatch(f.store);
+    for(const{share}of Object.values(shared))if(share)all.delete(f.doc(f.store,'shared',share));
+    all.delete(ref);
+    await all.commit();
     await f.deleteUser(user).catch(()=>f.signOut(f.me));    // Google may want a fresh login to remove the user itself
     $('who').close();
   }catch(e){follow(f,user);lost(e)}
@@ -841,10 +921,10 @@ $('who').onsubmit=e=>{
 addEventListener('storage',e=>{if(e.key==='mtg-profiles'||e.key==='mtg-watch'||e.key==='mtg-decks'){editing=removing=null;refreshWatch()}});
 loadWatch();showWatch();
 import('./login-config.js').then(m=>{
-  login=m.default;
+  login=m.default||false;
   if(login&&restoring)restore();else restoring=false;
   showWatch();drawDecks();
-}).catch(()=>{restoring=false;showWatch();drawDecks()});
+}).catch(()=>{login??=false;restoring=false;showWatch();drawDecks()});
 addEventListener('hashchange',route);addEventListener('resize',draw);
 
 fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
