@@ -88,9 +88,12 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   leaving out tokens, art cards, oversized cards and gold-bordered or anniversary
   replicas. The sideboard is counted and the maybeboard is not. Only the text of the
   list is saved, so the totals follow the daily prices.
-- **Who can see a deck:** decks in an account can only be read by the person signed in
-  to it, which `firestore.rules` enforces. Decks made without signing in are saved in
-  that browser, so anyone using it can see them until they are moved to an account.
+- **Who can see a deck:** decks in an account are private unless their owner makes them
+  public, which `firestore.rules` enforces. A public deck has a copy in the `shared`
+  collection that anyone can view, on the Public decks page or by its link, without the
+  owner's name. Making it private or deleting it removes the copy. To take down someone
+  else's public deck, delete its document from `shared` in the Firebase console. Decks
+  made without signing in are saved in that browser, where anyone using it can see them.
 - **Booster boxes:** the average value of the cards in a Play Booster box, for each set since
   Murders at Karlov Manor. Each card's price is multiplied by how often it is in a pack, using
   the pack contents and box sizes in MTGJSON's set files. A box topper counts towards the
