@@ -1,4 +1,4 @@
-# Magic card price tracker
+# Vaterite Deck of Many Things
 
 A website that compares Magic: The Gathering prices at Cardmarket, TCGplayer and
 Card Kingdom, for cards of every rarity. It rebuilds itself once a day and needs
