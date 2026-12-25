@@ -176,7 +176,17 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 .dacts{display:flex;flex-wrap:wrap;gap:8px}
 .dtabs{margin-top:22px}.dtabs button{border:0;border-bottom:3px solid transparent;background:none;padding:10px 0;color:var(--soft)}.dtabs button:hover{color:var(--ink)}
 .dtabs [aria-pressed=true]{color:var(--ink);font-weight:650;border-color:var(--accent)}
-#dframe[data-tab=stats] .dcols,#dframe[data-tab=test] .dcols,#dframe:not([data-tab=stats]) #dstats,#dframe:not([data-tab=test]) #dtest{display:none}
+#dframe:not([data-tab=deck],[data-tab=add]) .dcols,#dframe:not([data-tab=recs]) #drecs,#dframe:not([data-tab=combos]) #dcombos,#dframe:not([data-tab=stats]) #dstats,#dframe:not([data-tab=test]) #dtest{display:none}
+.alerts{list-style:none;margin:14px 0;padding:0;border-top:1px solid var(--line)}.alerts li{display:grid;grid-template-columns:190px 1fr auto;gap:4px 18px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.alerts b::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:3px;background:var(--dot)}.alerts .banned b{color:var(--down)}.alerts .banned{--dot:var(--down)}.alerts .changers{--dot:var(--tcg)}.alerts .loops{--dot:var(--cm)}
+.alerts .pv{color:inherit;text-decoration:underline;padding:3px 0;text-align:left}.alerts .sub{display:inline}
+.gc{flex:none;padding:1px 5px;border:1px solid var(--soft);border-radius:4px;color:var(--soft);font-size:12px;font-weight:600;line-height:1.3}.face .gc{position:absolute;inset:auto auto 8px 8px;padding:2px 6px;border:0;background:#1f1114;color:#fff}.stacks li:not(:last-child) .face .gc{display:none}
+#dnews{position:fixed;z-index:30;left:50%;bottom:18px;translate:-50% 0;width:max-content;max-width:min(560px,100vw - 24px);display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:8px;background:var(--ink);color:var(--bg);box-shadow:0 8px 30px #0006}#dnews:empty{display:none}#dnews p{margin:0}#dnews button{flex:none;min-height:40px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;padding:0 12px}
+.rtop{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin:18px 0 0}#deckpage .rtop .tick{display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink);cursor:pointer}#deckpage .rtop input{width:18px;height:18px;margin:0;padding:0;accent-color:var(--accent)}
+.rec{margin-top:30px}#deckpage .rec h3{margin:0;font-size:20px}.rec>.sub{margin:2px 0 12px}.rec ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:24px 18px}
+.rec li{display:flex;flex-direction:column;gap:3px;min-width:0}.rec .face{margin-bottom:5px}.rec li b{overflow-wrap:anywhere;line-height:1.25}.rec li .btn{margin-top:auto}.rec li .why{margin-bottom:8px}.rec>.btn{margin-top:16px}
+.loop{list-style:none;margin:0;padding:0}.loop>li{padding:14px 0;border-bottom:1px solid var(--line)}.loop .pieces{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-weight:650}.loop .pieces .pv{font-weight:650;text-align:left}.loop p{margin:4px 0 0;max-width:80ch}.loop .has{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+#dcombos h3{margin:28px 0 4px;font-size:20px}#dcombos>.btn{margin-top:14px}
 .dcols.own{display:grid;grid-template-columns:320px 1fr;gap:32px;align-items:start}
 .dtools{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:6px}#dpicks{display:flex;flex-wrap:wrap;gap:8px}.dfind{flex:1 1 150px}#deckpage .dfind input{width:100%}
 #finder{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;padding:2px 14px 2px 2px;scrollbar-width:thin}
@@ -238,10 +248,10 @@ li:hover>.steps,.steps:focus-within{opacity:1}
 @media(max-width:900px){
  .dcols.own{display:block}#dframe[data-tab=deck] #finder,#dframe[data-tab=add] #dmain{display:none}#finder{position:static;max-height:none;padding:0}
  .groups.stacks{columns:150px;column-gap:14px}.images ul{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
- .dtabs{gap:18px;overflow-x:auto}.dtabs button{white-space:nowrap}
+ .dtabs{gap:18px;overflow-x:auto}.dtabs button{flex:none;white-space:nowrap}
 }
 @media(hover:none){.list li{min-height:40px}.steps{display:none!important}}
-@media(max-width:700px){#cardin .card img{max-width:170px}#dpicks label{flex:1 1 40%}#dpicks select{width:100%}.curve{gap:5px}.tcard{width:92px}#deckdlg>:is(form,h2,.field,p,textarea,.dacts){margin-inline:18px}#deckdlg>textarea{width:calc(100% - 36px)}}
+@media(max-width:700px){.alerts li{grid-template-columns:1fr auto}.alerts li>span{grid-column:1/-1;grid-row:2}#dnews{width:100%;flex-wrap:wrap;gap:10px}#dnews p{flex:1 1 100%}.rec ul{grid-template-columns:repeat(2,minmax(0,1fr))}#cardin .card img{max-width:170px}#dpicks label{flex:1 1 40%}#dpicks select{width:100%}.curve{gap:5px}.tcard{width:92px}#deckdlg>:is(form,h2,.field,p,textarea,.dacts){margin-inline:18px}#deckdlg>textarea{width:calc(100% - 36px)}}
 dialog{width:min(960px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgb(30 5 12/.6)}
 .card{display:grid;grid-template-columns:240px 1fr;gap:28px;padding:28px}
@@ -816,7 +826,7 @@ function showPage(){
 }
 const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
 // The format rules and each card's cost and colors are only loaded for the deck pages.
-let rules=null,facts=null,factsFailed=false;
+let rules=null,facts=null,factsFailed=false,combos=null,combosFailed=false;    // combos: {names, all, wins, find}
 async function loadFacts(){
   if(facts||loadFacts.busy)return;
   loadFacts.busy=true;
@@ -826,6 +836,16 @@ async function loadFacts(){
     const all=m.readFacts(await r.json());rules=m;facts=all;
   }catch(e){console.error(e);factsFailed=true}
   drawDecks();drawFound();
+}
+async function loadCombos(){
+  if(combos||combosFailed||loadCombos.busy)return;
+  loadCombos.busy=true;
+  try{
+    const[m,r]=await Promise.all([import('./combos.js'),fetch('data/combos.json')]);
+    if(!r.ok)throw r.status;
+    combos={...m.readCombos(await r.json()),find:m.findCombos};
+  }catch(e){console.error(e);combosFailed=true}
+  drawDecks();
 }
 const VIEWS={stacks:'Stacks',images:'Pictures',list:'List',prices:'Prices'};
 const PARTS=['Commander','Companion','Main deck','Sideboard','Maybeboard'];
@@ -886,22 +906,27 @@ function deckRows(all,to){
 
 // ---- One deck. The frame is made once, so typing and scrolling are not disturbed, and the parts in
 // it are drawn again after each change.
-let tab='deck',dropping=false,seen=null;    // seen: the open deck as {deck, own, v, meta, state}
+let tab='deck',dropping=false,seen=null;    // seen: the open deck, as drawDeck() makes it
 function drawDeck(deck,own){
   const box=$('deckpage'),key=place+(own?'':' public');
   if($('dframe')?.dataset.for!==key){
-    tab='deck';
+    tab='deck';recs=null;loopsShown=20;nearShown=20;clearTimeout(newsTimer);
     box.innerHTML=`<div id="dframe" data-tab="deck"><div id="dhead"></div>
-<div class="tabs dtabs" role="group" aria-label="Parts of the deck page">${[['deck','Deck'],...own?[['add','Add cards']]:[],['stats','Statistics'],['test','Playtest']].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k==='deck'}">${n}</button>`).join('')}</div>
+<div class="tabs dtabs" role="group" aria-label="Parts of the deck page">${[['deck','Deck'],...own?[['add','Add cards']]:[],...own?[['recs','Recommendations']]:[],['combos','Combos'],['stats','Statistics'],['test','Playtest']].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k==='deck'}">${n}</button>`).join('')}</div>
 <div class="dcols${own?' own':''}">${own?'<div id="findslot"></div>':''}<div id="dmain"><div class="dtools"><div id="dpicks"></div><label class="dfind">Find in deck<input id="dfind" type="search" autocomplete="off" placeholder="Name or tag"></label></div><div id="dlist"></div></div></div>
-<div id="dstats"></div><div id="dtest"></div></div>`;
+<div id="drecs"></div><div id="dcombos"></div><div id="dstats"></div><div id="dtest"></div><div id="dnews" role="status"></div></div>`;
     box.firstChild.dataset.for=key;
     if(own)$('findslot').replaceWith(finder);
   }
+  if(facts)loadCombos();
   const v=readDeck(deck.text),meta=deckMeta(deck.text),state=rules&&meta.code?rules.check(v.rows,meta.code):null;
-  seen={deck,own,v,meta,state};
+  const before=seen?.key===key?seen:null;
+  seen={key,deck,own,v,meta,state,loops:combos?.find(v.rows,combos)??null,...warnings(v,meta)};
+  if(own&&before)tellNews(before,seen);
   redraw('dhead',drawHead);redraw('dpicks',drawPicks);redraw('dlist',drawCards);
   if(tab==='stats')drawStats();
+  if(tab==='recs')drawRecs();
+  if(tab==='combos')redraw('dcombos',drawCombos);
   if(own)showInDeck(v);
   if($('deckdlg').open&&cardWindow)drawCardWindow();
 }
@@ -929,9 +954,120 @@ function drawHead(){
 <div class="dtop">${own?`<label class="dname">Deck name<input id="dname" maxlength="60" autocomplete="off" value="${esc(deck.name)}"></label>`:`<h2>${esc(deck.name)}</h2>`}
 <div>${own?pick('dformat','Format',[['','No format'],...formats.map(f=>[f,f])],shared)+(account?pick('deckwho','Who can see it',[['','Private'],['1','Public']],deck.share?'1':''):''):''}</div></div>
 <div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> at the cheapest shops</span>${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
+${drawAlerts()}
 ${meta.notes?`<p class="notes">${esc(meta.notes)}</p>`:''}
 <div class="dacts">${own?`<button class="btn" data-undo${past.length?'':' disabled'}>Undo</button><button class="btn" data-redo${future.length?'':' disabled'}>Redo</button><button class="btn" data-edit>Edit as text</button><button class="btn" data-notes>${meta.notes?'Edit':'Add'} description</button><button class="btn" data-newtag>New tag</button>`:''}<button class="btn" data-export>Export</button><button class="btn" data-clone>${own?'Make a copy':'Copy to my decks'}</button>${!own?'':dropping?'<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>':'<button class="btn" data-askdrop>Delete</button>'}</div>${about}`;
 }
+// ---- What a deck has that others at the table want to know: banned cards, Game Changers and infinite combos.
+const byName=rows=>[...new Map(rows.map(r=>[r.card.name,r])).values()];
+const isCommander=(v,meta)=>meta.code==='commander'||!meta.code&&v.rows.some(r=>r.part==='Commander');
+function warnings(v,meta){
+  const rows=byName(v.rows.filter(r=>r.part!=='Maybeboard'));
+  return{banned:meta.code?rows.filter(r=>r.info?.legal[meta.code]==='B'):[],changers:isCommander(v,meta)?rows.filter(r=>r.info?.extra.changer):[]};
+}
+// A combo as "A + B + C".
+const comboName=c=>c.cards.join(' + ');
+const gains=c=>c.results.map((r,i)=>i?r[0].toLowerCase()+r.slice(1):r);
+const sure=loops=>loops.whole.filter(c=>!c.needs.length);
+const and=all=>all.length>1?all.slice(0,-1).join(', ')+' and '+all.at(-1):all[0]??'';
+const some=(all,n,what='')=>and(all.length>n?[...all.slice(0,n),`${all.length-n} more ${what}`.trim()]:all);
+function drawAlerts(){
+  const{own,v,meta,banned,changers,loops}=seen;
+  if(!rules||!v.rows.length)return'';
+  const name=r=>`<button class="pv" ${own?`data-card="${r.line}"`:`data-open="${esc(r.card.id)}"`} data-peek="${picture(r.face)}" data-key="alert${r.line}">${esc(r.card.name)}</button>`;
+  const item=(cls,title,text,button='')=>`<li class="${cls}"><b>${title}</b><span>${text}</span>${button}</li>`,out=[],clear=[];
+  if(!meta.code)out.push(item('','Banned cards',`Not checked, because the deck has no format. ${own?'Choose one at the top.':''}`));
+  else if(banned.length)out.push(item('banned',count(banned.length,'banned card'),`${and(banned.map(name))} <span class="sub">${banned.length===1?'is':'are'} not allowed in ${esc(rules.FORMATS[meta.code].name)}.</span>`));
+  else clear.push('banned cards');
+  const n=changers.length;
+  if(n)out.push(item('changers',count(n,'Game Changer'),`${and(changers.map(name))} <span class="sub">${n>3?'More than 3, so this is a bracket 4 or 5 deck.':'Allowed from bracket 3, which has at most 3.'}</span>`));
+  else if(isCommander(v,meta))clear.push('Game Changers');
+  if(loops){
+    const real=sure(loops),maybe=loops.whole.length-real.length,button='<button class="btn" data-tab="combos" data-key="showcombos">See combos</button>';
+    if(real.length)out.push(item('loops',count(real.length,comboWord(real)),some(real.map(c=>esc(comboName(c))),2),button));
+    else if(maybe)out.push(item('loops',count(maybe,'possible combo'),'All the named cards are here, but another kind of card is needed too.',button));
+    else clear.push('infinite combos');
+  }
+  const none=clear.length>1?clear.slice(0,-1).join(', ')+' or '+clear.at(-1):clear[0];
+  return`${out.length?`<ul class="alerts" aria-label="Good to know about this deck">${out.join('')}</ul>`:''}${none?`<p class="sub">No ${none} found.</p>`:''}`;
+}
+const endless=c=>c.results.some(r=>!combos.wins.has(r));
+const comboWord=list=>list.every(endless)?'infinite combo':list.some(endless)?'infinite or winning combo':'winning combo';
+// Say it when a change to the deck brings one of these in.
+let newsTimer;
+function tellNews(was,now){
+  const names=new Set(was.banned.concat(was.changers).map(r=>r.card.name)),fresh=rows=>rows.filter(r=>!names.has(r.card.name)).map(r=>r.card.name),out=[];
+  if(was.meta.code!==now.meta.code||was.deck.text===now.deck.text)return;
+  const banned=fresh(now.banned),changers=fresh(now.changers);
+  if(banned.length)out.push(`${some(banned,3,'cards')} ${banned.length===1?'is':'are'} banned in ${rules.FORMATS[now.meta.code].name}.`);
+  if(changers.length)out.push(`${some(changers,3,'cards')} ${changers.length===1?'is a Game Changer':'are Game Changers'}. The deck has ${now.changers.length}.`);
+  let combo=false;
+  if(was.loops&&now.loops){
+    const had=new Set(was.loops.whole.map(c=>c.id)),made=sure(now.loops).filter(c=>!had.has(c.id));
+    if(made.length){combo=true;out.push(`The deck now has ${made.length===1?'the '+comboWord(made)+' '+comboName(made[0]):`${count(made.length,'more '+comboWord(made))}, such as ${comboName(made[0])}`}.`)}
+  }
+  if(!out.length)return;
+  clearTimeout(newsTimer);
+  $('dnews').innerHTML=`<p>${out.map(esc).join(' ')}</p>${combo?'<button data-tab="combos">See combos</button>':''}<button data-hidenews>Close</button>`;
+  newsTimer=setTimeout(()=>{if($('dnews'))$('dnews').innerHTML=''},12000);
+}
+
+// ---- Combos and recommendations.
+const cheapestFace=name=>{const f=printings({name,fin:'',set:'',num:''}).found.filter(c=>!c.ver.includes('n'));return f.length?f.reduce((a,c)=>c.lo<a.lo?c:a):null};
+const lowest=name=>printings({name,fin:'',set:'',num:''}).found.reduce((a,c)=>Math.min(a,c.lo),Infinity);
+// Whether a card may join the deck: legal in its format and within its colors.
+function fitsDeck(){
+  const code=seen.meta.code,led=rules.identity(seen.v.rows);
+  const used=[...'WUBRG'].filter(c=>seen.v.rows.some(r=>r.info?.identity.includes(c))).join(''),colors=led??(used||null);
+  return{colors,allowed:(name,i)=>!!i&&(!code||'LR'.includes(i.legal[code]))&&(colors==null||[...i.identity].every(c=>colors.includes(c)))};
+}
+const CREDIT='<p class="sub">Combos are from <a href="https://commanderspellbook.com" target="_blank" rel="noopener">Commander Spellbook</a>, where you can read how each one works. Some also need something in play first, such as enough mana.</p>';
+let loopsShown=20,nearShown=20;
+function drawCombos(){
+  const{own,v,loops}=seen;
+  if(!loops)return`<p class="empty">${combosFailed||factsFailed?'The combos did not load. Reload the page to try again.':'Loading combos'}</p>`;
+  if(!v.rows.length)return'<p class="empty">Add some cards to look for combos.</p>';
+  const lines=new Map(v.rows.map(r=>[r.name,r])),piece=n=>{const r=lines.get(n),face=r?.face??cheapestFace(n);return`<button class="pv" ${own&&r?`data-card="${r.line}"`:face?`data-open="${esc(face.id)}"`:'disabled'} data-peek="${picture(face)}">${esc(n)}</button>`};
+  const text=c=>`<div class="pieces">${c.cards.map(piece).join('<span aria-hidden="true">+</span>')}</div><p>${esc(some(gains(c),4,'results'))}.</p>${c.needs.length?`<p class="sub">Also needs: ${c.needs.map(esc).join(', ')}.</p>`:''}`;
+  const how=c=>`<p><a href="https://commanderspellbook.com/combo/${encodeURIComponent(c.id)}/" target="_blank" rel="noopener">How it works</a></p>`;
+  const real=sure(loops),maybe=loops.whole.filter(c=>c.needs.length),{allowed}=fitsDeck();
+  const list=(all,n)=>`<ul class="loop">${all.slice(0,n).map(c=>`<li>${text(c)}${how(c)}</li>`).join('')}</ul>`;
+  const near=[...loops.near].filter(([n])=>allowed(n,facts.get(n))).map(([name,all])=>({name,all,n:all.filter(c=>!c.needs.length).length,played:Math.max(...all.map(c=>c.played))})).filter(x=>x.n).sort((a,b)=>b.n-a.n||b.played-a.played);
+  const more=(all,n,key)=>all.length>n?`<button class="btn" data-more-${key}>Show more</button>`:'';
+  return`<h3>${real.length?`${count(real.length,comboWord(real))} in this deck`:'No infinite combos in this deck'}</h3>${CREDIT}${list(real,loopsShown)}${more(real,loopsShown,'loops')}
+${maybe.length?`<h3>${count(maybe.length,'combo')} that ${maybe.length===1?'needs':'need'} one more kind of card</h3><p class="sub">All the named cards are in the deck. Check if another card in it does the rest.</p>${list(maybe,loopsShown)}${real.length>loopsShown?'':more(maybe,loopsShown,'loops')}`:''}
+<h3>One card away</h3><p class="sub">${near.length?`${count(near.length)} that would complete a combo${seen.meta.code?' and fit this deck':''}.`:'No single card would complete a combo with this deck.'}</p>
+<ul class="loop">${near.slice(0,nearShown).map(x=>`<li><div class="has"><div class="pieces">${own?'Add ':''}${piece(x.name)}${changerMark(x.name)}<span class="sub">${lowest(x.name)<Infinity?money(lowest(x.name)):'No price yet'}</span></div>${own?`<button class="btn" data-addcard="${esc(x.name)}" data-key="near ${esc(x.name)}" aria-label="Add ${esc(x.name)}">Add</button>`:''}</div><p>With ${esc(x.all[0].cards.filter(n=>n!==x.name).join(' + '))||'more copies of it'}: ${esc(some(gains(x.all[0]),3,'results'))}.${x.n>1?` It completes ${x.n-1} more.`:''} <a href="https://commanderspellbook.com/combo/${encodeURIComponent(x.all[0].id)}/" target="_blank" rel="noopener">How it works</a></p></li>`).join('')}</ul>${more(near,nearShown,'near')}`;
+}
+const changerMark=name=>facts?.get(name)?.extra.changer&&isCommander(seen.v,seen.meta)?'<span class="gc">Game Changer</span>':'';
+
+// The recommendations stay as they are while cards are added, so that nothing moves under the pointer.
+let recs=null,recsMade=null,recShown={},recMost=store.get('recmost',''),recNoGc=store.get('recnogc',false);
+const recKey=()=>[seen.key,seen.meta.code,rules.identity(seen.v.rows),cur].join();
+async function drawRecs(){
+  const box=$('drecs'),say=t=>{box.innerHTML=`<p class="empty">${t}</p>`};
+  if(!rules)return say(factsFailed?'The recommendations did not load. Reload the page to try again.':'Loading recommendations');
+  if(!seen.v.rows.some(r=>r.info&&(r.part==='Main deck'||r.part==='Commander')&&firstType(r.card)!=='L'))return say('Add a commander or a few cards first. The recommendations are based on what the deck does.');
+  if(!recsMade)try{recsMade=await import('./recommend.js')}catch(e){console.error(e);return say('The recommendations did not load. Reload the page to try again.')}
+  if(tab!=='recs'||!$('drecs'))return;
+  if(recs?.key!==recKey()){
+    const{colors,allowed}=fitsDeck(),most=parseFloat(recMost)||Infinity,priced=new Map();
+    const ok=(n,i)=>{
+      if(!allowed(n,i)||recNoGc&&i.extra.changer&&isCommander(seen.v,seen.meta))return false;
+      const p=lowest(n);priced.set(n,p);return p<=most&&p<Infinity;
+    };
+    recs={key:recKey(),...recsMade.recommend(seen.v.rows,facts,{allowed:ok,identity:colors,commander:!!rules.FORMATS[seen.meta.code]?.lead}),priced};recShown={};
+  }
+  redraw('drecs',()=>{
+    const have=new Set(seen.v.rows.filter(r=>r.part!=='Maybeboard').map(r=>r.name)),most=cur==='DKK'?[5,20,50,150]:[1,3,10,25];
+    const tile=(c,key)=>{const face=cheapestFace(c.name),loops=sure({whole:seen.loops?.near.get(c.name)??[]}).length;
+      return`<li><button class="face" ${face?`data-open="${esc(face.id)}"`:'disabled'} aria-label="Prices of ${esc(c.name)}"><span>${esc(c.name)}</span>${picture(face)?`<img src="${picture(face)}" alt="" loading="lazy" width="488" height="680">`:''}</button><b>${esc(c.name)}</b><span>${money(recs.priced.get(c.name))} ${changerMark(c.name)}</span><span class="sub why">${c.why.map(esc).join(', ')}${loops?`${c.why.length?'. ':''}Completes ${count(loops,'combo')}`:''}</span><button class="btn" data-addcard="${esc(c.name)}" data-key="${key} ${esc(c.name)}"${have.has(c.name)?' disabled':''} aria-label="${have.has(c.name)?'Added':'Add'} ${esc(c.name)}">${have.has(c.name)?'✓ Added':'Add'}</button></li>`};
+    return`<div class="rtop">${pick('recmost','Highest price',[['','Any price'],...most.map(n=>[String(n),'Up to '+money(n)])],recMost)}${isCommander(seen.v,seen.meta)?`<label class="tick"><input type="checkbox" id="recnogc"${recNoGc?' checked':''}>Leave out Game Changers</label>`:''}<button class="btn" data-newrecs data-key="newrecs">Update to match the deck</button></div>
+<p class="sub">${recs.themes.length?`This deck is about: ${recs.themes.map(esc).join(', ')}. `:''}The cards share what the deck does, and those played most in Commander come first.</p>
+${recs.sections.map(s=>{const n=recShown[s.key]??(s.key==='fit'?12:6);return`<section class="rec"><h3>${s.name}</h3><p class="sub">${s.note}</p>${s.cards.length?`<ul>${s.cards.slice(0,n).map(c=>tile(c,s.key)).join('')}</ul>${s.cards.length>n?`<button class="btn" data-morerecs="${s.key}" data-key="more ${s.key}" aria-label="Show more: ${s.name}">Show more</button>`:''}`:'<p class="sub">No cards within this price.</p>'}</section>`}).join('')}`;
+  });
+}
+
 const sorts=()=>[['mv','Mana value'],['name','Name'],['best','Cheapest price'],...SHOPS.map(([k,n])=>[k,n+' price']),['','Deck list']];
 function drawPicks(){
   const typed=seen.v.rows.some(r=>r.card.types);    // data from an older build has no types
@@ -979,12 +1115,13 @@ function drawCards(){
   const steps=(r,g)=>own?`<span class="steps">${step(r,g,r.qty-1,r.qty>1?'−':'×')}${step(r,g,r.qty+1,'+')}</span>`:'';
   const heading=g=>`<h3>${esc(g.title)} (${total(g)})</h3>${own&&g.tag?`<button class="pv" data-edittag="${esc(g.tag)}">Edit tag</button>`:''}`;
   const zone=g=>`data-part="${g.part}"${g.tag!=null?` data-totag="${esc(g.tag)}"`:''}`;
-  const label=(r)=>`aria-label="${r.qty} ${esc(r.card.name)}${wrong(r)?', not allowed in this format':''}"`;
+  const label=(r)=>`aria-label="${r.qty} ${esc(r.card.name)}${wrong(r)?', not allowed in this format':''}${gc(r)?', Game Changer':''}"`;
   const drag=(r,g)=>own?` draggable="true" data-drag="${r.line}"${g.tag?` data-fromtag="${esc(g.tag)}"`:''}`:'';
+  const gc=r=>seen.changers.some(c=>c.name===r.name)?'<span class="gc" title="Game Changer">GC</span>':'';
   let html;
   if(deckView==='prices')html=groups.length?priceTable(groups,{own,act,heading,zone,wrong,drag,step}):'';
-  else if(deckView==='list')html=`<div class="groups list">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><span class="n">${r.qty}</span><button class="name" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}" ${label(r)}>${esc(r.card.name)}</button>${manaCost(r.info?.cost)}<span class="cash">${money(r.card.lo*r.qty)}</span>${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
-  else html=`<div class="groups ${deckView==='images'?'images':'stacks'}">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><button class="face" ${act(r)} data-key="card${r.line} ${esc(g.title)}"${deckView==='images'?'':` data-peek="${picture(r.face)}"`} ${label(r)}><span>${esc(r.card.name)}</span>${picture(r.face)?`<img src="${picture(r.face)}" alt="" loading="lazy" draggable="false" width="488" height="680">`:''}</button>${r.qty>1?`<span class="n">${r.qty}</span>`:''}${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  else if(deckView==='list')html=`<div class="groups list">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><span class="n">${r.qty}</span><button class="name" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}" ${label(r)}>${esc(r.card.name)}</button>${gc(r)}${manaCost(r.info?.cost)}<span class="cash">${money(r.card.lo*r.qty)}</span>${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  else html=`<div class="groups ${deckView==='images'?'images':'stacks'}">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><button class="face" ${act(r)} data-key="card${r.line} ${esc(g.title)}"${deckView==='images'?'':` data-peek="${picture(r.face)}"`} ${label(r)}><span>${esc(r.card.name)}</span>${picture(r.face)?`<img src="${picture(r.face)}" alt="" loading="lazy" draggable="false" width="488" height="680">`:''}${gc(r)}</button>${r.qty>1?`<span class="n">${r.qty}</span>`:''}${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
   return bad+lead+none+html;
 }
 // The prices view: what the deck costs at each shop, and every card's price there.
@@ -1021,6 +1158,8 @@ function openTab(name){
   tab=name;$('dframe').dataset.tab=name;
   $('dframe').querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===name));
   if(name==='stats')drawStats();
+  if(name==='recs'){recs=null;drawRecs()}
+  if(name==='combos')redraw('dcombos',drawCombos);
   if(name==='test'&&!$('dtest').firstChild){
     $('dtest').innerHTML='<p class="empty">Loading the table</p>';
     const box=$('dtest'),cardsOf=part=>seen.v.rows.filter(r=>r.part===part).map(r=>({name:r.card.name,img:picture(r.face),land:firstType(r.card)==='L',qty:r.qty,leads:part==='Commander'}));
@@ -1101,7 +1240,7 @@ async function findCards(more){
 function drawFound(){
   inFinder('findlist').innerHTML=search.cards.slice(0,search.shown).map(c=>{
     const pics=c.image_uris??c.card_faces?.[0]?.image_uris,ours=u=>/^https:\/\/cards\.scryfall\.io\//.test(u)?u:'',price=names&&printings({name:c.name,fin:'',set:'',num:''}).found.reduce((a,x)=>Math.min(a,x.lo),Infinity);
-    return`<li draggable="true" data-dragname="${esc(c.name)}">${ours(pics?.small)?`<img src="${esc(pics.small)}" alt="" loading="lazy" draggable="false" width="146" height="204" data-peek="${esc(ours(pics.normal))}">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b>${manaCost(c.mana_cost??c.card_faces?.[0]?.mana_cost)}<span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):'No price yet'}<span data-have="${esc(fold(c.name))}"></span></span></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button></li>`}).join('');
+    return`<li draggable="true" data-dragname="${esc(c.name)}">${ours(pics?.small)?`<img src="${esc(pics.small)}" alt="" loading="lazy" draggable="false" width="146" height="204" data-peek="${esc(ours(pics.normal))}">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b>${manaCost(c.mana_cost??c.card_faces?.[0]?.mana_cost)}<span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):'No price yet'}${seen?changerMark(c.name)?', Game Changer':'':''}<span data-have="${esc(fold(c.name))}"></span></span></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button></li>`}).join('');
   inFinder('findmore').hidden=search.shown>=search.cards.length&&!search.next;
   if(seen?.own)showInDeck(seen.v);
 }
@@ -1301,7 +1440,13 @@ $('deckpage').onclick=e=>{
   else if(d.card)openCard(+d.card);
   else if(d.deckby)sortDeck(d.deckby,deckSort.by!==d.deckby?firstDir(d.deckby):deckSort.dir==='asc'?'desc':'asc');
   else if(d.qty)changeQty(d);
-  else if(d.tab)openTab(d.tab);
+  else if(d.tab){openTab(d.tab);if(!b.closest('.dtabs')){$('dnews').innerHTML='';$('dframe').querySelector('.dtabs').scrollIntoView({block:'start'})}}
+  else if(d.addcard)addCard(id,d.addcard,'Main deck');
+  else if(d.morerecs){recShown[d.morerecs]=(recShown[d.morerecs]??(d.morerecs==='fit'?12:6))+12;drawRecs()}
+  else if('newrecs' in d){recs=null;drawRecs()}
+  else if('moreLoops' in d){loopsShown+=30;redraw('dcombos',drawCombos)}
+  else if('moreNear' in d){nearShown+=30;redraw('dcombos',drawCombos)}
+  else if('hidenews' in d)$('dnews').innerHTML='';
   else if('undo' in d)undo();
   else if('redo' in d)redoDeck();
   else if('newtag' in d)openTag('');
@@ -1338,6 +1483,8 @@ $('deckpage').onchange=e=>{
   if(id==='deckgroup'){deckGroup=value;store.set('deckgroup',value);drawDecks()}
   if(id==='deckby')sortDeck(value,firstDir(value));
   if(id==='deckdir')sortDeck(deckSort.by,value);
+  if(id==='recmost'){recMost=value;store.set('recmost',value);recs=null;drawRecs()}
+  if(id==='recnogc'){recNoGc=e.target.checked;store.set('recnogc',recNoGc);recs=null;drawRecs()}
   if(id==='deckwho')setPublic(deck,!!value);
   if(id==='deckcur'){$('cur').value=value;$('cur').onchange();drawFound()}
   if(id==='dformat'){store.set('deckformat',value);changeText(deck,withMeta(seen.meta.body,{...seen.meta,format:value}))}

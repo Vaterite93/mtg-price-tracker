@@ -33,6 +33,7 @@ FILES = {
     "AllPrices.json.gz": MTGJSON + "AllPrices.json.gz",
     "AllIdentifiers.json.gz": MTGJSON + "AllIdentifiers.json.gz",
     "SetList.json.gz": MTGJSON + "SetList.json.gz",
+    "CardTypes.json": MTGJSON + "CardTypes.json",
     "ecb.xml": ECB,
 }
 
@@ -40,6 +41,11 @@ FILES = {
 OLD_PRICES = "old-prices.zip"
 OLD_PRICES_URL = ("https://github.com/Vaterite93/mtg-price-tracker/releases/download/"
                   "old-prices/" + OLD_PRICES)
+
+# Every known combo, from Commander Spellbook. Their API guide asks sites to use this file, credit them
+# and link back: https://github.com/SpaceCowMedia/commander-spellbook-backend/blob/master/docs/api.md
+COMBOS = "variants.json.gz"
+COMBOS_URL = "https://json.commanderspellbook.com/" + COMBOS
 
 # What is in a Play Booster, from one MTGJSON file per set. They began with Karlov Manor.
 SET_DIR = "sets"
@@ -119,6 +125,10 @@ def download(folder):
             fetch(OLD_PRICES_URL, folder / OLD_PRICES)
         except urllib.error.HTTPError as e:
             print("Building without the older prices:", e)
+    try:
+        fetch(COMBOS_URL, folder / COMBOS)
+    except OSError as e:    # the combos from the last build are kept
+        print("No new combos:", e)
     (folder / SET_DIR).mkdir(exist_ok=True)
     with gzip.open(folder / "SetList.json.gz", "rt", encoding="utf-8") as f:
         set_list = json.load(f)["data"]
@@ -301,6 +311,68 @@ def versions(card, released):
     return "".join(k for k, yes in found.items() if yes)
 
 
+# What a card does or cares about, found in its rules text. The deck builder recommends cards that share
+# these with the deck. site/recommend.js names them. The first five are jobs most decks need done.
+DOES = {k: re.compile(v, re.M) for k, v in {
+    "R": r"search your library for [^.]*\b(?:land|forest|plains|island|swamp|mountain)\b[^.]*battlefield"
+         r"|creates? [^.]*treasure|spells you cast cost|play an additional land|adds? an additional",
+    "D": r"(?:^|[.:,\n] ?|you (?:may )?|then |and |controller )draws? (?:a|an|one|two|three|four|five|six|seven|x|that many|cards) ?(?:additional )?cards?"
+         r"|look at the top [^.]*\. [^.]*into your hand|exile the top [^.]*you may (?:play|cast)",
+    "X": r"(?:destroy|exile) (?:up to \w+ )?(?:other )?target (?!card|player|opponent)(?!.{0,40}\b(?:you control|graveyard))"
+         r"|deals? (?:x|\d+|that much) damage to (?:any|up to \w+|target)(?! (?:player|opponent))|return target (?:nonland |creature|spell)[^.]*owner's hand"
+         r"|fights? |target creature gets -",
+    "W": r"(?:destroy|exile) all |return all [^.]*owners?'s? hands?|all creatures get -|damage to each creature|each player sacrifices all",
+    "T": r"search your library for (?:a|up to \w+|an?) (?!(?:basic|land|forest|plains|island|swamp|mountain))[^.]*card",
+    "K": r"counter (?:up to \w+ )?target",
+    "c": r"\+1/\+1 counter", "f": r"proliferate|number of counters|counters? on (?:it|them)[^.]*(?:twice|double|additional)",
+    "t": r"creates? [^.]*\btokens?\b", "a": r"tokens? you control|creates? [^.]*tokens?[^.]*(?:twice|additional|instead)|populate",
+    "s": r"sacrifice (?:a|an|another|two|three|x|any number of)\b", "y": r"whenever [^.]*\bdies\b|whenever you sacrifice",
+    "g": r"from your graveyard|from a graveyard|cards? in your graveyard|flashback|escape|\bmills?\b|disturb|unearth|dredge",
+    "l": r"you gain (?:x|\d+|that much|life)", "e": r"whenever you gain life|life you gained|gained life",
+    "b": r"exile [^.]*you (?:control|own)[^.]*return (?:it|them|that card|those cards)[^.]*battlefield",
+    "v": r"enters[^.]*, |enters(?: or |,)", "p": r"landfall|whenever a land (?:you control )?enters|additional land",
+    "i": r"instant (?:and|or) sorcery|(?<!target )noncreature spell|magecraft|prowess|storm\b",
+    "r": r"artifacts? you control|artifact spells?|affinity for artifacts|whenever [^.]*\bartifact|metalcraft|improvise",
+    "n": r"enchantments? you control|enchantment spell|constellation|whenever [^.]*\benchantment",
+    "q": r"\bequip(?:ped|ment)?\b|\bauras?\b|enchanted creature|is enchanted", "d": r"discards? (?:a|an|two|that|their|your|x|cards)",
+    "o": r"each opponent (?:loses|sacrifices|discards)|damage to each opponent", "z": r"\bpoison|toxic|infect\b",
+    "m": r"attacks|attacking creatures|combat damage to a player|additional combat", "u": r"copy (?:target|that|it)|\bcop(?:y|ies) of\b",
+    "h": r"gain control of", "j": r"planeswalkers? you control|loyalty", "E": r"\{e\}", "L": r"legendary (?:creature|permanent|spell)s?",
+}.items()}
+WINS = re.compile(r"win the game|each opponent loses the game", re.I)
+REMINDER = re.compile(r"\([^)]*\)")
+
+
+def plurals(kind):
+    """How rules text writes a creature type, one or many."""
+    if kind.endswith("f") and kind != "Dwarf":
+        many = kind[:-1] + "ves"
+    elif kind == "Dwarf":
+        many = "Dwarves"
+    elif kind.endswith("y"):
+        many = kind[:-1] + "ies"
+    else:
+        many = kind + "s"
+    return kind, many
+
+
+def does(card, kinds):
+    """The letters from DOES that fit a card, and the creature types its text names.
+
+    kinds maps every spelling of a creature type to its name.
+    """
+    text = REMINDER.sub("", (card.get("text") or "").replace(card.get("faceName") or card["name"], "this"))
+    text = re.sub(r"[^.\n]*controller creates[^.]*", "", text)      # a token for someone else
+    low = text.lower()
+    found = {k for k, pattern in DOES.items() if pattern.search(low)}
+    if "Land" in (card.get("types") or []):
+        found -= {"R", "v"}
+    elif card.get("producedMana") and re.search(r"\badds? ", low):     # not Treasure for an opponent
+        found.add("R")
+    named = {kinds[w] for w in re.findall(r"\b[A-Z][a-z'-]+", text) if w in kinds}
+    return "".join(sorted(found)), sorted(named)
+
+
 def pairing(card):
     """How a card can share the command zone with another one, or None."""
     text, subtypes = card.get("text") or "", card.get("subtypes") or []
@@ -319,7 +391,7 @@ def pairing(card):
     return "doctor" if subtypes == ["Time Lord", "Doctor"] else None
 
 
-def deck_facts(card):
+def deck_facts(card, kinds):
     """What the deck builder needs to know about a card: [mana cost, mana value, color identity,
     mana it makes, legality in each of FORMATS, type line, and what is unusual about it]."""
     legal = card.get("legalities") or {}
@@ -338,13 +410,27 @@ def deck_facts(card):
         extra["max"] = {None: 0, "seven": 7, "nine": 9}.get(m[1], 0)    # 0 is any number
     if "Basic" in (card.get("supertypes") or []):
         extra["max"] = 0
+    found, named = does(card, kinds)
+    if found:
+        extra["does"] = found
+    if named:
+        extra["names"] = named
+    if card.get("edhrecRank"):
+        extra["rank"] = card["edhrecRank"]
     return [card.get("manaCost") or "", card.get("manaValue") or 0,
             "".join(c for c in "WUBRG" if c in (card.get("colorIdentity") or [])),
             "".join(c for c in "WUBRGC" if c in (card.get("producedMana") or [])),
             "".join((legal.get(f) or "-")[0] for f in FORMATS), card.get("type") or "", extra]
 
 
-def read_cards(path, wanted, released):
+def read_kinds(path):
+    if not path.exists():       # made-up data has none
+        return {}
+    types = json.loads(path.read_text(encoding="utf-8"))["data"]
+    return {word: kind for kind in types["creature"]["subTypes"] for word in plurals(kind)}
+
+
+def read_cards(path, wanted, released, kinds):
     """The printings with a price, and deck_facts for each card name among them."""
     cards, facts, halves = {}, {}, {}
     with gzip.open(path, "rb") as f:
@@ -360,7 +446,7 @@ def read_cards(path, wanted, released):
                 }
                 # Some printings, such as gold-bordered ones, are legal nowhere, so use the one that
                 # is legal in the most formats.
-                fact = deck_facts(c)
+                fact = deck_facts(c, kinds)
                 if c["name"] not in facts or fact[4].count("-") < facts[c["name"]][4].count("-"):
                     facts[c["name"]] = fact
             elif c.get("side") == "b" and c.get("layout") in ("split", "aftermath"):
@@ -369,6 +455,39 @@ def read_cards(path, wanted, released):
         if name in facts and cost:
             facts[name][0] += " // " + cost
     return cards, facts
+
+
+def read_combos(path, listed):
+    """The infinite and game-winning combos made of cards on the site, as small numbered lists."""
+    numbers = {"cards": {}, "results": {}, "needs": {}}
+
+    def number(kind, name):
+        return numbers[kind].setdefault(name, len(numbers[kind]))
+
+    fronts = {n.split(" // ")[0]: n for n in listed}    # meld cards have both names on the site
+    combos = []
+    with gzip.open(path, "rb") as f:
+        for v in ijson.items(f, "variants.item", use_float=True):
+            if v["status"] != "OK":
+                continue
+            results = [p["feature"]["name"] for p in v["produces"]]
+            results = [r for r in results if re.match("infinite ", r, re.I)] + [r for r in results if WINS.match(r)]
+            uses = [(n if n in listed else fronts.get(n), u) for u in v["uses"] for n in [u["card"]["name"]]]
+            if not results or not all(name for name, _ in uses):
+                continue
+            cards = [number("cards", name) for name, _ in uses]
+            needs = [number("needs", t["template"]["name"]) for t in v["requires"]]
+            lead = [c for c, (_, u) in zip(cards, uses) if u.get("mustBeCommander")]
+            copies = [u.get("quantity") or 1 for _, u in uses]
+            combo = [v["id"], cards, [number("results", r) for r in results], v.get("popularity") or 0,
+                     needs, lead, copies if max(copies) > 1 else 0]
+            while not combo[-1]:        # most combos end with nothing special
+                combo.pop()
+            combos.append(combo)
+    if not combos:
+        raise ValueError("no combos in the file")
+    return {**{k: list(v) for k, v in numbers.items()},
+            "wins": [i for r, i in numbers["results"].items() if WINS.match(r)], "combos": combos}
 
 
 def average_pack(booster):
@@ -517,7 +636,8 @@ def build(source, site, min_usd, sample):
         set_list = json.load(f)["data"]
     sets = {s["code"]: s["name"] for s in set_list}
     released = {s["code"]: s.get("releaseDate") or "" for s in set_list}
-    cards, facts = read_cards(source / "AllIdentifiers.json.gz", {u for u, _ in prices}, released)
+    cards, facts = read_cards(source / "AllIdentifiers.json.gz", {u for u, _ in prices}, released,
+                              read_kinds(source / "CardTypes.json"))
 
     items, info, wrong = {}, {}, {}
     for (uuid, finish), shops in prices.items():
@@ -598,6 +718,13 @@ def build(source, site, min_usd, sample):
         "cards": {n: [*f[:4], number[f[4]], *f[5:]] if f[6] else [*f[:4], number[f[4]], f[5]]
                   for n, f in facts.items() if n in listed},
     }, **compact), encoding="utf-8")
+    try:
+        (new / "combos.json").write_text(
+            json.dumps(read_combos(source / COMBOS, listed), **compact), encoding="utf-8")
+    except Exception as e:      # whatever is wrong with that file, the prices matter more
+        print("Keeping the combos from the last build:", repr(e))
+        if (data_dir / "combos.json").exists():
+            shutil.copy(data_dir / "combos.json", new)
     (new / "boosters.json").write_text(
         json.dumps(price_boosters(boosters, {r[0] for r in rows}), **compact), encoding="utf-8")
     swap(new, data_dir)
