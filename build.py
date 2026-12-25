@@ -25,6 +25,9 @@ import zipfile
 from pathlib import Path
 
 import ijson
+import numpy as np
+
+import alternatives
 
 ROOT = Path(__file__).resolve().parent
 MTGJSON = "https://mtgjson.com/api/v5/"
@@ -46,6 +49,11 @@ OLD_PRICES_URL = ("https://github.com/Vaterite93/mtg-price-tracker/releases/down
 # and link back: https://github.com/SpaceCowMedia/commander-spellbook-backend/blob/master/docs/api.md
 COMBOS = "variants.json.gz"
 COMBOS_URL = "https://json.commanderspellbook.com/" + COMBOS
+
+# What players say each card does, from Scryfall's community tagging project. The list of files says where
+# today's file is. The budget alternatives work without it, but are less exact.
+TAGS = "oracle-tags.jsonl.gz"
+TAG_FILES = "https://api.scryfall.com/bulk-data"
 
 # What is in a Play Booster, from one MTGJSON file per set. They began with Karlov Manor.
 SET_DIR = "sets"
@@ -99,6 +107,15 @@ CALM = 2              # ...while the other shops stayed within this of theirs
 WRONG_MIN_USD = 2     # leave cards alone when every price is under this
 USUAL_DAYS = 30       # "usual" is the median this many days either side
 
+# Budget alternatives are looked for when a card costs at least this at its cheapest shop, and only
+# among cards that cost less than this share of its price.
+SWAP_USD = .5
+SWAP_SHARE = .9
+# Printings that share a name with a card but can't be played as it. The same as REPLICA in site/index.html.
+REPLICA = re.compile(r"Art Series|Oversized|World Championship Decks|Collectors' Edition|30th Anniversary Edition"
+                     r"|Pro Tour Collector Set|Tokens|Front Cards|Minigames")
+LONE_PRICE = 10       # skip a printing only one shop lists when it is this many times cheaper than the others
+
 EPOCH = dt.date(1970, 1, 1)
 
 
@@ -110,7 +127,7 @@ def day_number(iso):
 def fetch(url, path):
     print("Downloading", url, flush=True)
     part = path.with_name(path.name + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "mtg-price-tracker/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "mtg-price-tracker/1.0", "Accept": "*/*"})
     with urllib.request.urlopen(req, timeout=120) as r, open(part, "wb") as f:
         shutil.copyfileobj(r, f, 1 << 20)
     part.replace(path)
@@ -129,6 +146,12 @@ def download(folder):
         fetch(COMBOS_URL, folder / COMBOS)
     except OSError as e:    # the combos from the last build are kept
         print("No new combos:", e)
+    try:
+        fetch(TAG_FILES, folder / "scryfall-files.json")
+        files = json.loads((folder / "scryfall-files.json").read_text(encoding="utf-8"))["data"]
+        fetch(next(f["jsonl_download_uri"] for f in files if f["type"] == "oracle_tags"), folder / TAGS)
+    except Exception as e:      # an older file is nearly as good
+        print("No new card tags:", repr(e))
     (folder / SET_DIR).mkdir(exist_ok=True)
     with gzip.open(folder / "SetList.json.gz", "rt", encoding="utf-8") as f:
         set_list = json.load(f)["data"]
@@ -430,9 +453,22 @@ def read_kinds(path):
     return {word: kind for kind in types["creature"]["subTypes"] for word in plurals(kind)}
 
 
+def rules_of(card):
+    """What alternatives.py needs to know about one face of a card."""
+    face = card.get("faceName") or card["name"]
+    names = {face, face.split(",")[0]}
+    return {"text": card.get("text") or "", "names": sorted(names, key=len, reverse=True),
+            "keywords": card.get("keywords") or [], "types": card.get("types") or [],
+            "subtypes": card.get("subtypes") or [], "power": card.get("power"), "toughness": card.get("toughness"),
+            "makes": card.get("producedMana") or [], "identity": card.get("colorIdentity") or [],
+            "mv": card.get("manaValue") or 0, "rank": card.get("edhrecRank"),
+            "legal": [((card.get("legalities") or {}).get(f) or "-")[0] for f in FORMATS],
+            "oracle": (card.get("identifiers") or {}).get("scryfallOracleId")}
+
+
 def read_cards(path, wanted, released, kinds):
-    """The printings with a price, and deck_facts for each card name among them."""
-    cards, facts, halves = {}, {}, {}
+    """The printings with a price, and for each card name among them deck_facts and rules_of its faces."""
+    cards, facts, halves, rules, backs = {}, {}, {}, {}, {}
     with gzip.open(path, "rb") as f:
         for uuid, c in ijson.kvitems(f, "data", use_float=True):
             # The faces of a two-sided card share one price, so keep the front.
@@ -449,12 +485,80 @@ def read_cards(path, wanted, released, kinds):
                 fact = deck_facts(c, kinds)
                 if c["name"] not in facts or fact[4].count("-") < facts[c["name"]][4].count("-"):
                     facts[c["name"]] = fact
-            elif c.get("side") == "b" and c.get("layout") in ("split", "aftermath"):
-                halves[c["name"]] = c.get("manaCost") or ""
+                    rules[c["name"]] = rules_of(c)
+            elif c.get("side") == "b":
+                backs.setdefault(c["name"], rules_of(c))
+                if c.get("layout") in ("split", "aftermath"):
+                    halves[c["name"]] = c.get("manaCost") or ""
     for name, cost in halves.items():
         if name in facts and cost:
             facts[name][0] += " // " + cost
-    return cards, facts
+    for name, back in backs.items():
+        if name in rules:
+            front = rules[name]
+            front["text"] += "\n" + back["text"]
+            front["names"] = sorted({*front["names"], *back["names"]}, key=len, reverse=True)
+    return cards, facts, rules
+
+
+def read_tags(path):
+    """The tags of each card, by its Scryfall oracle id. A card also has the broader tags above its own."""
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            all_tags = {t["id"]: t for t in map(json.loads, f)}
+        above = {}
+
+        def names(tag):
+            if tag not in above:
+                above[tag] = set()      # so that a loop would end
+                above[tag] = {all_tags[tag]["slug"]}.union(
+                    *(names(p) for p in all_tags[tag]["parent_ids"] if p in all_tags))
+            return above[tag]
+
+        found = {}
+        for tag, t in all_tags.items():
+            useful = {n for n in names(tag) if not alternatives.TRIVIA.search(n)}
+            if not alternatives.TRIVIA.search(t["slug"]):
+                for card in t["taggings"]:
+                    found.setdefault(card["oracle_id"], set()).update(useful)
+        return found
+    except Exception as e:      # the prices matter more
+        print("Budget alternatives without card tags:", repr(e))
+        return {}
+
+
+def lowest_prices(rows, sets, rates):
+    """What each card costs in USD where it is cheapest, leaving out what can't be played as it."""
+    found = {}
+    for row in rows:
+        name, code, rarity, prices = row[1], row[2], row[4], row[7]
+        if rarity and not REPLICA.search(sets.get(code, "")):
+            usd = [p / rates[c] for p, (_, _, c) in zip(prices, SHOPS) if p]
+            found.setdefault(name, []).append((min(usd), len(usd)))
+    out = {}
+    for name, all_prices in found.items():
+        sure = min((p for p, shops in all_prices if shops > 1), default=0)
+        out[name] = min(p for p, shops in all_prices if shops > 1 or p >= sure / LONE_PRICE)
+    return out
+
+
+def find_alternatives(rules, prices, tags):
+    """Cheaper cards that do the same job, for each card worth replacing, as small numbered lists."""
+    rules = {n: r for n, r in rules.items()
+             if n in prices and len(set(n.split(" // "))) == len(n.split(" // "))}     # not two of the same front
+    finder = alternatives.Finder(rules, {n: tags[r["oracle"]] for n, r in rules.items() if r["oracle"] in tags})
+    usd = np.array([prices[n] for n in finder.names])
+    numbers, cards = {}, {}
+    for i in np.flatnonzero(usd >= SWAP_USD):
+        if found := finder.find(i, usd < usd[i] * SWAP_SHARE):
+            cards[finder.names[i]] = [x for j, score in found
+                                      for x in (numbers.setdefault(j, len(numbers)), round(score * 100))]
+    # The website says what two cards have in common, so it gets the jobs of every card named here.
+    named = {finder.names[j]: n for j, n in numbers.items()}
+    key = {job: n for n, (job, _, _, _) in enumerate(alternatives.JOBS)}
+    does = {n: sorted(key[j] for j in finder.jobs[finder.index[n]]) for n in {**named, **cards}}
+    return {"jobs": [[label, worth] for _, worth, label, _ in alternatives.JOBS], "tagged": bool(tags), "names": list(named),
+            "does": {n: d for n, d in does.items() if d}, "cards": cards}
 
 
 def read_combos(path, listed):
@@ -636,8 +740,8 @@ def build(source, site, min_usd, sample):
         set_list = json.load(f)["data"]
     sets = {s["code"]: s["name"] for s in set_list}
     released = {s["code"]: s.get("releaseDate") or "" for s in set_list}
-    cards, facts = read_cards(source / "AllIdentifiers.json.gz", {u for u, _ in prices}, released,
-                              read_kinds(source / "CardTypes.json"))
+    cards, facts, rules = read_cards(source / "AllIdentifiers.json.gz", {u for u, _ in prices}, released,
+                                     read_kinds(source / "CardTypes.json"))
 
     items, info, wrong = {}, {}, {}
     for (uuid, finish), shops in prices.items():
@@ -725,6 +829,11 @@ def build(source, site, min_usd, sample):
         print("Keeping the combos from the last build:", repr(e))
         if (data_dir / "combos.json").exists():
             shutil.copy(data_dir / "combos.json", new)
+    print("Looking for budget alternatives", flush=True)
+    swaps = find_alternatives({n: r for n, r in rules.items() if n in listed}, lowest_prices(rows, sets, rates),
+                              read_tags(source / TAGS))
+    (new / "alternatives.json").write_text(json.dumps(swaps, **compact), encoding="utf-8")
+    print(f"  for {len(swaps['cards'])} cards")
     (new / "boosters.json").write_text(
         json.dumps(price_boosters(boosters, {r[0] for r in rows}), **compact), encoding="utf-8")
     swap(new, data_dir)
