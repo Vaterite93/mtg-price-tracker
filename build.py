@@ -13,6 +13,7 @@ import functools
 import gzip
 import itertools
 import json
+import re
 import shutil
 import statistics
 import sys
@@ -66,6 +67,9 @@ SPECIAL_FOILS = {"textured", "doublerainbow", "stepandcompleat", "oilslick", "gi
 # One letter for each card type. The website names them and groups decks by them.
 TYPES = {"Land": "L", "Creature": "C", "Planeswalker": "P", "Battle": "B", "Instant": "I",
          "Sorcery": "S", "Artifact": "A", "Enchantment": "E"}
+# Formats the deck builder can check, by their names in MTGJSON. site/deck-rules.js has their rules.
+FORMATS = ["commander", "standard", "pioneer", "modern", "legacy", "vintage", "pauper",
+           "brawl", "standardbrawl", "duel", "predh", "premodern"]
 MODERN_FRAME = "2003-07-28"     # Eighth Edition; an older frame after this is a retro frame
 
 STALE_DAYS = 3        # a price older than this no longer counts as current
@@ -291,13 +295,58 @@ def versions(card, released):
         "r": card.get("frameVersion") in ("1993", "1997") and released >= MODERN_FRAME,
         "z": "serialized" in promos,
         "p": card.get("isPromo"),
+        "n": card.get("flavorName") or card.get("faceFlavorName"),
         "l": any(p in SPECIAL_FOILS or p.endswith("foil") or p.startswith("neonink") for p in promos),
     }
     return "".join(k for k, yes in found.items() if yes)
 
 
+def pairing(card):
+    """How a card can share the command zone with another one, or None."""
+    text, subtypes = card.get("text") or "", card.get("subtypes") or []
+    if m := re.search(r"^Partner with ([^\n(]+)", text, re.M):
+        return "with " + m[1].strip()
+    if m := re.search(r"^Partner—([^\n(]+)", text, re.M):
+        return m[1].strip().lower()
+    if re.search(r"^Partner\b", text, re.M):
+        return "partner"
+    if re.search(r"^Choose a Background", text, re.M):
+        return "choose a background"
+    if re.search(r"^Doctor.s companion", text, re.M):
+        return "doctor's companion"
+    if "Background" in subtypes:
+        return "background"
+    return "doctor" if subtypes == ["Time Lord", "Doctor"] else None
+
+
+def deck_facts(card):
+    """What the deck builder needs to know about a card: [mana cost, mana value, color identity,
+    mana it makes, legality in each of FORMATS, type line, and what is unusual about it]."""
+    legal = card.get("legalities") or {}
+    leads = card.get("leadershipSkills") or {}
+    text = card.get("text") or ""
+    extra = {}
+    if leads.get("commander"):
+        extra["lead"] = 1
+    if leads.get("brawl"):
+        extra["brawl"] = 1
+    if pair := pairing(card):
+        extra["pair"] = pair
+    if card.get("isGameChanger"):
+        extra["changer"] = 1
+    if m := re.search(r"A deck can have (?:any number|up to (\w+)) (?:of )?cards named", text):
+        extra["max"] = {None: 0, "seven": 7, "nine": 9}.get(m[1], 0)    # 0 is any number
+    if "Basic" in (card.get("supertypes") or []):
+        extra["max"] = 0
+    return [card.get("manaCost") or "", card.get("manaValue") or 0,
+            "".join(c for c in "WUBRG" if c in (card.get("colorIdentity") or [])),
+            "".join(c for c in "WUBRGC" if c in (card.get("producedMana") or [])),
+            "".join((legal.get(f) or "-")[0] for f in FORMATS), card.get("type") or "", extra]
+
+
 def read_cards(path, wanted, released):
-    cards = {}
+    """The printings with a price, and deck_facts for each card name among them."""
+    cards, facts, halves = {}, {}, {}
     with gzip.open(path, "rb") as f:
         for uuid, c in ijson.kvitems(f, "data", use_float=True):
             # The faces of a two-sided card share one price, so keep the front.
@@ -309,7 +358,17 @@ def read_cards(path, wanted, released):
                     "versions": versions(c, released.get(c["setCode"], "")),
                     "types": "".join(k for t, k in TYPES.items() if t in (c.get("types") or [])),
                 }
-    return cards
+                # Some printings, such as gold-bordered ones, are legal nowhere, so use the one that
+                # is legal in the most formats.
+                fact = deck_facts(c)
+                if c["name"] not in facts or fact[4].count("-") < facts[c["name"]][4].count("-"):
+                    facts[c["name"]] = fact
+            elif c.get("side") == "b" and c.get("layout") in ("split", "aftermath"):
+                halves[c["name"]] = c.get("manaCost") or ""
+    for name, cost in halves.items():
+        if name in facts and cost:
+            facts[name][0] += " // " + cost
+    return cards, facts
 
 
 def average_pack(booster):
@@ -458,7 +517,7 @@ def build(source, site, min_usd, sample):
         set_list = json.load(f)["data"]
     sets = {s["code"]: s["name"] for s in set_list}
     released = {s["code"]: s.get("releaseDate") or "" for s in set_list}
-    cards = read_cards(source / "AllIdentifiers.json.gz", {u for u, _ in prices}, released)
+    cards, facts = read_cards(source / "AllIdentifiers.json.gz", {u for u, _ in prices}, released)
 
     items, info, wrong = {}, {}, {}
     for (uuid, finish), shops in prices.items():
@@ -530,6 +589,15 @@ def build(source, site, min_usd, sample):
     }, **compact), encoding="utf-8")
     # In the same order as "cards", and apart from them because most visits don't need it.
     (new / "older.json").write_text(json.dumps(older, **compact), encoding="utf-8")
+    # Only the deck pages need this. Cards share few combinations of formats, so those are numbered.
+    listed = {r[1] for r in rows}
+    legal = sorted({f[4] for n, f in facts.items() if n in listed})
+    number = {s: i for i, s in enumerate(legal)}
+    (new / "decks.json").write_text(json.dumps({
+        "formats": FORMATS, "legal": legal,
+        "cards": {n: [*f[:4], number[f[4]], *f[5:]] if f[6] else [*f[:4], number[f[4]], f[5]]
+                  for n, f in facts.items() if n in listed},
+    }, **compact), encoding="utf-8")
     (new / "boosters.json").write_text(
         json.dumps(price_boosters(boosters, {r[0] for r in rows}), **compact), encoding="utf-8")
     swap(new, data_dir)

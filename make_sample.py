@@ -26,11 +26,13 @@ def main():
     prices, cards = {}, {}
     for i, name in enumerate(names[:64]):
         uid = str(uuid.UUID(int=rnd.getrandbits(128), version=4))
+        color = rnd.choice("WUBRG")
         cards[uid] = {
             "name": name, "setCode": rnd.choice(list(SETS)), "number": str(i + 1),
             "rarity": rnd.choice(["rare", "mythic", "uncommon"]), "purchaseUrls": {},
             "types": rnd.choice([["Land"], ["Creature"], ["Artifact", "Creature"], ["Instant"], ["Sorcery"], ["Enchantment"]]),
-            "identifiers": {},
+            "identifiers": {}, "manaCost": f"{{{i % 5}}}{{{color}}}", "manaValue": i % 5 + 1,
+            "colorIdentity": [color], "legalities": {"commander": "Legal", "modern": rnd.choice(["Legal", "Banned"])},
         }
         base = rnd.lognormvariate(2.6, 0.9)
         paper = {}
