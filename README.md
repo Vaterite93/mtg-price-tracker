@@ -88,6 +88,14 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   leaving out tokens, art cards, oversized cards and gold-bordered or anniversary
   replicas. The sideboard is counted and the maybeboard is not. Only the text of the
   list is saved, so the totals follow the daily prices.
+- **Deck builder:** on a deck's own page, cards can be searched for, added, counted up and down
+  and tagged. The search goes from the visitor's browser straight to
+  [Scryfall](https://scryfall.com/docs/syntax), so its filters such as `t:instant c:red` work.
+  Each change edits one line of the saved deck list, so "Edit as text" always shows the same deck.
+- **Tags:** card types come from MTGJSON through `build.py` and can group the deck. A card with
+  several types is grouped under the first one in `TYPES` in `site/index.html`. Custom tags are
+  kept in the deck list as `#Ramp` after the card, the way Moxfield writes them, so they are
+  included when a deck is made public and need no change to `firestore.rules`.
 - **Who can see a deck:** decks in an account are private unless their owner makes them
   public, which `firestore.rules` enforces. A public deck has a copy in the `shared`
   collection that anyone can view, on the Public decks page or by its link, without the

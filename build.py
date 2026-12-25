@@ -63,6 +63,9 @@ LINKS = {
 
 # Foils with their own look. Any promo type ending in "foil" counts too.
 SPECIAL_FOILS = {"textured", "doublerainbow", "stepandcompleat", "oilslick", "gilded"}
+# One letter for each card type. The website names them and groups decks by them.
+TYPES = {"Land": "L", "Creature": "C", "Planeswalker": "P", "Battle": "B", "Instant": "I",
+         "Sorcery": "S", "Artifact": "A", "Enchantment": "E"}
 MODERN_FRAME = "2003-07-28"     # Eighth Edition; an older frame after this is a retro frame
 
 STALE_DAYS = 3        # a price older than this no longer counts as current
@@ -304,6 +307,7 @@ def read_cards(path, wanted, released):
                     "rarity": c.get("rarity", ""), "urls": c.get("purchaseUrls") or {},
                     "scryfall": (c.get("identifiers") or {}).get("scryfallId", ""),
                     "versions": versions(c, released.get(c["setCode"], "")),
+                    "types": "".join(k for t, k in TYPES.items() if t in (c.get("types") or [])),
                 }
     return cards
 
@@ -500,7 +504,8 @@ def build(source, site, min_usd, sample):
                 far[span] = changes if any(x is not None for x in changes) else None
             rows.append([key, c["name"], c["set"], c["number"], c["rarity"], finish, c["scryfall"], now,
                          [change(shops.get(s, {}), latest, 7) for s, _, _ in SHOPS],
-                         [change(shops.get(s, {}), latest, 30) for s, _, _ in SHOPS], special, far[90]])
+                         [change(shops.get(s, {}), latest, 30) for s, _, _ in SHOPS], special, far[90],
+                         c["types"]])
             for span in SPANS:
                 older[span].append(far[span])
             days = thin(shops, latest, rates)
