@@ -46,11 +46,13 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | File | Job |
 |---|---|
 | `build.py` | Downloads the data, filters it and writes `site/data/` |
+| `alternatives.py` | Works out which cards do the same job |
 | `backfill.py` | Collected the older prices, once |
 | `site/index.html` | The website |
 | `site/deck-rules.js` | What each format allows, and the deck statistics |
 | `site/playtest.js` | The table for trying out a deck |
 | `site/recommend.js` | Which cards to recommend for a deck |
+| `site/alternatives.js` | Picks cheaper cards by price, format and colors |
 | `site/combos.js` | Finds the combos in a deck |
 | `site/games.js` | Works out the win rates |
 | `site/login-config.js` | Which Firebase project handles login |
@@ -109,6 +111,16 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   by searching its rules text, in `DOES`. `site/recommend.js` finds what stands out in the deck and picks
   legal cards that share it, the most played in Commander first (MTGJSON's `edhrecRank`). It is a rule
   of thumb: a card with unusual wording can be missed.
+- **Budget alternatives:** every card worth $0.50 or more gets a list of cheaper cards that do the same job. They
+  are on the Budget page, in the window of each card, and under Cheaper swaps in a deck. `alternatives.py` compares
+  what cards do (the patterns in `JOBS`) and the wording of their rules text, where something few cards share counts
+  for more. A higher mana value, another card type and being little played in Commander count against a card. For lands,
+  the colors they make matter most. `build.py` writes the result to `alternatives.json` each day, and
+  `site/alternatives.js` sorts it by price, format and colors.
+- **Cheaper swaps** can bring a deck down to an amount. It makes the swaps that save the most for the least difference,
+  keeps the commander and avoids breaking up combos, and nothing changes until the visitor presses the button.
+- **Impossible prices:** a printing that only one shop lists, at less than a tenth of the card's other printings, is not
+  used for decks and alternatives. Cardmarket has a few, such as 0.02 for a Summer Magic card.
 - **Banned cards, Game Changers and combos** are named at the top of each deck, and when a new card brings
   one in. Banned cards and Game Changers come from MTGJSON. Combos come from
   [Commander Spellbook](https://commanderspellbook.com)'s daily file, as their

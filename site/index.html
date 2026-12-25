@@ -46,7 +46,7 @@ header :focus-visible{outline-color:#fff}
 <div id="sample" hidden><div class="wrap">These cards and prices are made up to show how the site works.</div></div>
 <header><div class="banner"><span class="burst"></span><span class="burst"></span><h1>Vaterite's Deck Box</h1></div>
 <div class="wrap">
-<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
+<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#budget" id="tobudget">Budget</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
 <input id="q" type="search" placeholder="Search cards or sets" aria-label="Search by card or set name" autocomplete="off"></div>
 <p id="lead">Loading prices</p>
 </div></header>
@@ -117,6 +117,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 <button class="btn more" id="more" hidden>Show 100 more</button>
 </section>
 <section id="deckpage" aria-label="Decks" hidden></section>
+<section id="budgetpage" aria-label="Budget alternatives" hidden></section>
 <section id="gamepage" aria-label="Games" hidden></section>
 <section id="boxpage" aria-label="Booster boxes" hidden></section>
 <footer>
@@ -127,11 +128,11 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 </main>
 
 <style>
-:is(#deckpage,#boxpage,#gamepage){padding-block:24px 8px}:is(#deckpage,#boxpage,#gamepage) h2{font-size:32px;overflow-wrap:anywhere}:is(#deckpage,#boxpage,#gamepage) h3{font-size:18px;margin:28px 0 4px}
+:is(#deckpage,#boxpage,#gamepage,#budgetpage){padding-block:24px 8px}:is(#deckpage,#boxpage,#gamepage,#budgetpage) h2{font-size:32px;overflow-wrap:anywhere}:is(#deckpage,#boxpage,#gamepage,#budgetpage) h3{font-size:18px;margin:28px 0 4px}
 .bar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;justify-content:space-between}
 .bar>div{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
-:is(#deckpage,#boxpage,#gamepage) label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
-:is(#deckpage,#boxpage,#gamepage) :is(input,select,textarea){border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;height:44px}
+:is(#deckpage,#boxpage,#gamepage,#budgetpage) label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+:is(#deckpage,#boxpage,#gamepage,#budgetpage) :is(input,select,textarea){border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;height:44px}
 #deckpage .main,#gamepage .main{background:var(--mat);border-color:var(--mat);color:#fff}
 .tabs{display:flex;gap:20px;margin-bottom:18px;border-bottom:1px solid var(--line)}
 .tabs a{padding:10px 0;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}.tabs a:hover{color:var(--ink)}
@@ -181,7 +182,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 .dacts{display:flex;flex-wrap:wrap;gap:8px}
 .dtabs{margin-top:22px}.dtabs button{border:0;border-bottom:3px solid transparent;background:none;padding:10px 0;color:var(--soft)}.dtabs button:hover{color:var(--ink)}
 .dtabs [aria-pressed=true]{color:var(--ink);font-weight:650;border-color:var(--accent)}
-#dframe:not([data-tab=deck],[data-tab=add]) .dcols,#dframe:not([data-tab=recs]) #drecs,#dframe:not([data-tab=combos]) #dcombos,#dframe:not([data-tab=stats]) #dstats,#dframe:not([data-tab=test]) #dtest{display:none}
+#dframe:not([data-tab=deck],[data-tab=add]) .dcols,#dframe:not([data-tab=recs]) #drecs,#dframe:not([data-tab=swaps]) #dswaps,#dframe:not([data-tab=combos]) #dcombos,#dframe:not([data-tab=stats]) #dstats,#dframe:not([data-tab=test]) #dtest{display:none}
 .alerts{list-style:none;margin:14px 0;padding:0;border-top:1px solid var(--line)}.alerts li{display:grid;grid-template-columns:190px 1fr auto;gap:4px 18px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .alerts b::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:3px;background:var(--dot)}.alerts .banned b{color:var(--down)}.alerts .banned{--dot:var(--down)}.alerts .changers{--dot:var(--tcg)}.alerts .loops{--dot:var(--cm)}
 .alerts .pv{color:inherit;text-decoration:underline;padding:3px 0;text-align:left}.alerts .sub{display:inline}
@@ -272,6 +273,26 @@ li:hover>.steps,.steps:focus-within{opacity:1}
  .dtabs{gap:18px;overflow-x:auto}.dtabs button{flex:none;white-space:nowrap}
 }
 @media(hover:none){.list li{min-height:40px}.steps{display:none!important}}
+.near h3{font-size:18px;margin:24px 0 6px}.alt{list-style:none;margin:0;padding:0}.alt li{display:grid;grid-template-columns:46px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.alt img,.alt .noart{display:block;width:46px;height:64px;border-radius:3px;background:var(--line)}.alt .cash{text-align:right;white-space:nowrap}.alt .pv{font-weight:650;text-align:left}.near>p{margin:10px 0 0}
+.like{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.like i{display:inline-block;width:34px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--up) var(--w),var(--line) var(--w))}
+.saves{color:var(--up);font-weight:600}
+#budgetpage .find{position:relative;max-width:560px;margin:18px 0 0}#budgetpage .find input{width:100%;height:52px;font-size:18px}
+.hints{position:absolute;z-index:10;left:0;right:0;top:100%;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 30px #0004}
+.hints a{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;color:var(--ink);text-decoration:none}.hints a:is(:hover,:focus,.on){background:var(--hover)}.hints span{color:var(--soft);white-space:nowrap}
+.pairs{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(370px,100%),1fr));gap:0 40px}
+.pairs a{display:grid;grid-template-columns:62px 1fr 62px 1fr;gap:12px;align-items:center;height:100%;padding:14px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}.pairs a:hover{background:var(--hover)}
+.pairs img,.pairs .noart{display:block;width:62px;height:87px;border-radius:4px;background:var(--line)}.pairs b{display:block;line-height:1.2;overflow-wrap:anywhere}
+.wanted{display:grid;grid-template-columns:200px 1fr;gap:28px;margin:22px 0 8px;align-items:start}.wanted .face{max-width:200px}#budgetpage .wanted h2{margin-bottom:6px}.wanted .big{font-size:26px;font-weight:750;font-stretch:88%;margin:12px 0 0}.wanted ul{margin:8px 0 0;padding-left:20px}
+.budfilts{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin:22px 0 4px}
+#budgetpage .rec{margin-top:18px}.rec .differs{margin-bottom:8px;font-size:14px;color:var(--soft)}
+.swaptop{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;margin:18px 0 10px}.swaptop form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}#deckpage .swaptop input{width:130px}
+.swaps{list-style:none;margin:14px 0 0;padding:0}.swaps>li{display:grid;grid-template-columns:250px 1fr;gap:12px 28px;padding:18px 0;border-top:1px solid var(--line)}
+.has1{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:start}.has1 img,.has1 .noart,.opt img,.opt .noart{display:block;width:72px;height:101px;border-radius:4px;background:var(--line)}.has1 .pv,.opt .pv{font-weight:650;text-align:left;overflow-wrap:anywhere;line-height:1.25}
+.opts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.opt{display:grid;grid-template-columns:72px 1fr;gap:4px 12px;align-content:start;font-size:15px}.opt .btn{height:38px;margin-top:6px;font-size:15px}.opt.on .btn{background:var(--mat);border-color:var(--mat);color:#fff}
+.swapbar{position:sticky;bottom:0;z-index:6;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-top:18px;padding:12px 16px;border-radius:8px 8px 0 0;background:var(--ink);color:var(--bg)}.swapbar p{margin:0}.swapbar>div{display:flex;gap:8px}.swapbar button{min-height:42px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;padding:0 14px}.swapbar .go{background:var(--bg);color:var(--ink);font-weight:650}
+@media(max-width:900px){.swaps>li{grid-template-columns:1fr}}
+@media(max-width:700px){.opts{grid-template-columns:1fr;padding-left:20px}.wanted{grid-template-columns:110px 1fr;gap:16px}.budfilts label{flex:1 1 40%}.budfilts select{width:100%}.pairs a{grid-template-columns:52px 1fr 52px 1fr;gap:9px;font-size:15px}.pairs img,.pairs .noart{width:52px;height:73px}nav a{padding:0 13px}}
 @media(max-width:700px){.alerts li{grid-template-columns:1fr auto}.alerts li>span{grid-column:1/-1;grid-row:2}#dnews{width:100%;flex-wrap:wrap;gap:10px}#dnews p{flex:1 1 100%}.rec ul{grid-template-columns:repeat(2,minmax(0,1fr))}#cardin .card img{max-width:170px}#dpicks label{flex:1 1 40%}#dpicks select{width:100%}.curve{gap:5px}.tcard{width:92px}#deckdlg>:is(form,h2,.field,p,textarea,.dacts){margin-inline:18px}#deckdlg>textarea{width:calc(100% - 36px)}}
 dialog{width:min(960px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgb(30 5 12/.6)}
@@ -587,11 +608,11 @@ async function open(id){
 <button class="btn" id="dstar" data-star="${esc(c.id)}"></button>
 <div class="shops">${SHOPS.map(([k,n],i)=>inCard(i)?`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b><span id="u-${k}"></span></div>`:'').join('')}</div>
 <div class="ranges">${[30,90,180,365,730,1095].map(r=>[r,SPAN[r]]).map(([r,n])=>`<button class="btn" data-range="${r}" aria-pressed="${r===range}">${n}</button>`).join('')}</div>
-<div id="chart"><p class="sub">Loading history</p></div><div id="then"></div><details><summary>History as a table</summary><div class="hist" id="hist"></div></details></div></div>`;
+<div id="chart"><p class="sub">Loading history</p></div><div id="near"></div><div id="then"></div><details><summary>History as a table</summary><div class="hist" id="hist"></div></details></div></div>`;
   dlg.querySelector('img')?.addEventListener('error',e=>{e.target.parentNode.remove();dlg.querySelector('.card').classList.add('noimg');draw()});
   showWatch();
   if(!dlg.open)dlg.showModal();
-  chart=null;
+  chart=null;nearCard=c;drawNear();
   try{
     const h=(await getHistory(id.slice(0,3)))[id];
     if(location.hash.slice(3)!==id)return;
@@ -654,6 +675,12 @@ function indexNames(){
     c.replica=!c.rar||REPLICA.test(c.setName)||front===back;
     put(names,fold(c.name),c);
     if(back)put(fronts,fold(front),c);
+  }
+  // A price that only one shop has can be a mistake, such as 0.02 for a Tundra. Same limit as LONE_PRICE in build.py.
+  const shops=c=>c.raw.filter(p=>p!=null).length;
+  for(const all of names.values()){
+    const sure=Math.min(...all.filter(c=>!c.replica&&shops(c)>1).map(c=>c.lo));
+    if(sure<Infinity)for(const c of all)if(shops(c)===1&&c.lo<sure/10)c.replica=true;
   }
 }
 const HEADING=/^(commanders?|companions?|deck|main ?(?:deck|board)?|side ?board|maybe ?board|considering|tokens?|about|creatures?|lands?|instants?|sorcer(?:y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|spells?|others?)$/;
@@ -874,10 +901,10 @@ ${foundProblem?`<p class="bad" role="alert">${foundProblem}</p>`:''}${found?.len
   else box.innerHTML=`<a class="back" href="#publicdecks">All public decks</a>${say(foundProblem||'Loading deck')}`;
 }
 function showPage(){
-  const box=/^#box/.test(place),game=onGames(),deck=!!place&&!box&&!game;
-  $('deckpage').hidden=!deck;$('gamepage').hidden=!game;$('boxpage').hidden=!box;$('cardpage').hidden=$('q').hidden=!!place;
-  for(const[id,here]of[['tocards',!place],['todecks',deck],['togames',game],['toboxes',box]])$(id).toggleAttribute('aria-current',here);
-  if(deck||game)drawDecks();if(box)drawBoxes();
+  const box=/^#box/.test(place),game=onGames(),budget=onBudget(),deck=!!place&&!box&&!game&&!budget;
+  $('deckpage').hidden=!deck;$('budgetpage').hidden=!budget;$('gamepage').hidden=!game;$('boxpage').hidden=!box;$('cardpage').hidden=$('q').hidden=!!place;
+  for(const[id,here]of[['tocards',!place],['todecks',deck],['tobudget',budget],['togames',game],['toboxes',box]])$(id).toggleAttribute('aria-current',here);
+  if(deck||game)drawDecks();if(box)drawBoxes();if(budget)drawBudget();
 }
 const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
 // The format rules and each card's cost and colors are only loaded for the deck pages.
@@ -890,7 +917,7 @@ async function loadFacts(){
     if(!r.ok)throw r.status;
     const all=m.readFacts(await r.json());rules=m;facts=all;
   }catch(e){console.error(e);factsFailed=true}
-  drawDecks();drawFound();
+  drawDecks();drawFound();drawBudget();drawNear();
 }
 async function loadCombos(){
   if(combos||combosFailed||loadCombos.busy)return;
@@ -967,11 +994,11 @@ let tab='deck',dropping=false,seen=null;    // seen: the open deck, as drawDeck(
 function drawDeck(deck,own){
   const box=$('deckpage'),key=place+(own?'':' public');
   if($('dframe')?.dataset.for!==key){
-    tab='deck';recs=null;loopsShown=20;nearShown=20;clearTimeout(newsTimer);
+    tab='deck';recs=null;chosen=new Map();swapsShown=20;swapSay='';loopsShown=20;nearShown=20;clearTimeout(newsTimer);
     box.innerHTML=`<div id="dframe" data-tab="deck"><div id="dhead"></div>
-<div class="tabs dtabs" role="group" aria-label="Parts of the deck page">${[['deck','Deck'],...own?[['add','Add cards']]:[],...own?[['recs','Recommendations']]:[],['combos','Combos'],['stats','Statistics'],['test','Playtest']].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k==='deck'}">${n}</button>`).join('')}</div>
+<div class="tabs dtabs" role="group" aria-label="Parts of the deck page">${[['deck','Deck'],...own?[['add','Add cards']]:[],...own?[['recs','Recommendations'],['swaps','Cheaper swaps']]:[],['combos','Combos'],['stats','Statistics'],['test','Playtest']].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k==='deck'}">${n}</button>`).join('')}</div>
 <div class="dcols${own?' own':''}">${own?'<div id="findslot"></div>':''}<div id="dmain"><div class="dtools"><div id="dpicks"></div><label class="dfind">Find in deck<input id="dfind" type="search" autocomplete="off" placeholder="Name or tag"></label></div><div id="dlist"></div></div></div>
-<div id="drecs"></div><div id="dcombos"></div><div id="dstats"></div><div id="dtest"></div><div id="dnews" role="status"></div></div>`;
+<div id="drecs"></div><div id="dswaps"></div><div id="dcombos"></div><div id="dstats"></div><div id="dtest"></div><div id="dnews" role="status"></div></div>`;
     box.firstChild.dataset.for=key;
     if(own)$('findslot').replaceWith(finder);
   }
@@ -983,6 +1010,7 @@ function drawDeck(deck,own){
   redraw('dhead',drawHead);redraw('dpicks',drawPicks);redraw('dlist',drawCards);
   if(tab==='stats')drawStats();
   if(tab==='recs')drawRecs();
+  if(tab==='swaps')drawSwaps();
   if(tab==='combos')redraw('dcombos',drawCombos);
   if(own)showInDeck(v);
   if($('deckdlg').open&&cardWindow)drawCardWindow();
@@ -1217,6 +1245,7 @@ function openTab(name){
   if(name==='stats')drawStats();
   if(name==='recs'){recs=null;drawRecs()}
   if(name==='combos')redraw('dcombos',drawCombos);
+  if(name==='swaps')drawSwaps();
   if(name==='test'&&!$('dtest').firstChild){
     $('dtest').innerHTML='<p class="empty">Loading the table</p>';
     const box=$('dtest'),cardsOf=part=>seen.v.rows.filter(r=>r.part===part).map(r=>({name:r.card.name,img:picture(r.face),land:firstType(r.card)==='L',qty:r.qty,leads:part==='Commander'}));
@@ -1455,7 +1484,7 @@ $('deckpage').addEventListener('pointerleave',()=>{peek.hidden=true});
 addEventListener('scroll',()=>{peek.hidden=true},{passive:true});
 peek.onerror=()=>{peek.hidden=true};
 // A picture that does not load leaves the card's name in its place.
-document.addEventListener('error',e=>{if(e.target.matches?.('.face img,.tcard img,#findlist img,.decks img,.vers img'))e.target.style.visibility='hidden'},true);
+document.addEventListener('error',e=>{if(e.target.matches?.('.face img,.tcard img,#findlist img,.decks img,.vers img,.alt img,.pairs img,#budgetpage img'))e.target.style.visibility='hidden'},true);
 
 // ---- Dragging a card to another part of the deck or to a tag, or from the search into the deck.
 let dragged=null;
@@ -1501,6 +1530,7 @@ $('deckpage').onclick=e=>{
   else if(d.addcard)addCard(id,d.addcard,'Main deck');
   else if(d.morerecs){recShown[d.morerecs]=(recShown[d.morerecs]??(d.morerecs==='fit'?12:6))+12;drawRecs()}
   else if('newrecs' in d){recs=null;drawRecs()}
+  else if(b.closest('#dswaps'))pressSwap(b);
   else if('moreLoops' in d){loopsShown+=30;redraw('dcombos',drawCombos)}
   else if('moreNear' in d){nearShown+=30;redraw('dcombos',drawCombos)}
   else if('hidenews' in d)$('dnews').innerHTML='';
@@ -1541,6 +1571,7 @@ $('deckpage').onchange=e=>{
   if(id==='deckby')sortDeck(value,firstDir(value));
   if(id==='deckdir')sortDeck(deckSort.by,value);
   if(id==='recmost'){recMost=value;store.set('recmost',value);recs=null;drawRecs()}
+  if(id==='swapover'){swapOver=value;store.set('swapover',value);swapsShown=20;drawSwaps()}
   if(id==='recnogc'){recNoGc=e.target.checked;store.set('recnogc',recNoGc);recs=null;drawRecs()}
   if(id==='deckwho')setPublic(deck,!!value);
   if(id==='deckcur'){$('cur').value=value;$('cur').onchange();drawFound()}
@@ -1557,6 +1588,204 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}else if(k==='y'||k==='z'){e.preventDefault();redoDeck()}
 });
+
+// ---- Budget alternatives: cheaper cards that do the same job. build.py finds which cards are alike.
+let swaps=null,swapsFailed=false;    // swaps: alternatives.js with the data in it
+async function loadSwaps(){
+  if(!facts&&!factsFailed)loadFacts();
+  if(swaps||swapsFailed||loadSwaps.busy)return;
+  loadSwaps.busy=true;
+  try{
+    const[m,r]=await Promise.all([import('./alternatives.js'),fetch('data/alternatives.json')]);
+    if(!r.ok)throw r.status;
+    swaps={...m,all:m.readAlternatives(await r.json())};
+  }catch(e){console.error(e);swapsFailed=true}
+  loadSwaps.busy=false;
+  drawBudget();drawNear();if(tab==='swaps'&&$('dswaps'))drawSwaps();
+}
+// Whether everything is here. If not, it is on its way, and what waits for it is drawn again.
+const swapsReady=()=>{if(data&&(!swaps||!facts))loadSwaps();if(!names&&data)indexNames();return!!(data&&swaps&&facts)};
+const swapsBroke=()=>failed||swapsFailed||factsFailed;
+const NOSWAPS='The budget alternatives did not load. Reload the page to try again.';
+// Some printings have the same front on both sides, so their name is written twice.
+const oneName=n=>{const[a,b]=n.split(' // ');return a===b?a:n};
+const smallPic=(c,cls='')=>picture(c,'small')?`<img src="${picture(c,'small')}" alt="" loading="lazy" width="146" height="204"${cls}>`:'<span class="noart"></span>';
+const likeMark=x=>`<span class="like"><i style="--w:${Math.min(100,Math.round(x.like*1.6))}%"></i>${swaps.closeness(x.like)}</span>`;
+const lessBy=(x,from)=>`${Math.min(99,Math.round((1-x.price/from)*100))}% less`;
+const cap=s=>s&&s[0].toUpperCase()+s.slice(1);
+
+// In the window of a card, from any page.
+let nearCard=null;
+function drawNear(){
+  const box=$('near'),c=nearCard;
+  if(!box||!c)return;
+  if(!swapsReady()){box.innerHTML='';return}
+  // The same shops as the rest of the window.
+  const name=oneName(c.name),shop=i=>i.v.filter((x,k)=>x!=null&&inCard(k)),here=Math.min(...shop(c));
+  const best=n=>printings({name:n,fin:'',set:'',num:''}).found.reduce((a,x)=>{const p=Math.min(...shop(x));return p<a.p?{p,c:x}:a},{p:Infinity,c:null});
+  const own=best(name),known=new Map(),price=n=>{if(!known.has(n))known.set(n,best(n));return known.get(n).p};
+  const found=swaps.pick(swaps.all,facts,name,{price,from:own.p}),plain=own.c&&!own.c.replica&&own.p<here*.8;
+  if(!found.length&&!plain){box.innerHTML='';return}
+  const row=(card,cash,from,title,text)=>`<li>${smallPic(card)}<span><button class="pv" data-open="${esc(card.id)}">${esc(title)}</button><span class="sub">${text}</span></span><span class="cash"><b>${money(cash)}</b><span class="sub">${lessBy({price:cash},from)}</span></span></li>`;
+  box.className='near';
+  box.innerHTML=`<h3>Cheaper alternatives</h3><ul class="alt">${plain?row(own.c,own.p,here,'The same card, cheapest version',esc(version(own.c))):''}
+${found.slice(0,4).map(x=>{const{same,but}=swaps.compare(swaps.all,facts,name,x.name);return row(cheapestFace(x.name)??known.get(x.name).c,x.price,here,x.name,esc(cap(same.slice(0,2).join(', ')))+(but.length?`${same.length?'. ':''}<i>${esc(cap(but[0]))}</i>`:''))}).join('')}</ul>
+${found.length?`<p><a href="#budget-${encodeURIComponent(name)}">${found.length>4?`See all ${found.length} alternatives`:'Compare the alternatives'}</a></p>`:''}`;
+}
+
+// The Budget page: #budget to look a card up, and #budget-Name for one card's alternatives.
+const onBudget=()=>/^#budget/.test(place);
+const budgetName=()=>{try{return decodeURIComponent(place.slice(8))}catch{return''}};
+const NOFILTER={most:'',format:'',colors:'',type:'',sort:'like'};
+let budget={...NOFILTER},budgetShown=24,pairsShown=24,pairs=null,hintAt=-1;
+function resetBudget(){budgetShown=24;hintAt=-1;const f=$('budfind');if(f){f.value='';f.blur()}}
+function drawBudget(){
+  if(!onBudget())return;
+  const box=$('budgetpage'),typed=$('budfind')?.value??'',held=document.activeElement?.id;
+  if(!swapsReady()){box.innerHTML=`<p class="empty">${swapsBroke()?NOSWAPS:'Loading budget alternatives'}</p>`;return}
+  const name=budgetName();
+  const coins=pick('budcur','Currency',['USD','EUR','DKK'].map(c=>[c,c]),cur);
+  box.innerHTML=`${name?'<a class="back" href="#budget">All budget alternatives</a>':`<div class="bar"><h2>Budget alternatives</h2><div>${coins}</div></div>`}
+${name?'':'<p class="sub">Look up an expensive card to see cheaper ones that do the same job. To do it for a whole deck, open the deck and choose Cheaper swaps.</p>'}
+<div class="find"><label>${name?'Look up another card':'Card to replace'}<input id="budfind" type="search" autocomplete="off" placeholder="Rhystic Study" role="combobox" aria-expanded="false" aria-controls="budhints" value="${esc(typed)}"></label><ul class="hints" id="budhints" role="listbox" hidden></ul></div>
+<div id="budbody">${name?budgetCard(name,coins):budgetPairs()}</div>`;
+  if(held&&$(held)&&box.contains($(held)))$(held).focus({preventScroll:true});
+}
+// Every card's name and how much it is played, to suggest while typing.
+let nameList=null;
+function drawHints(){
+  const box=$('budhints'),q=fold($('budfind').value);
+  nameList??=[...facts].filter(([n,i])=>n===oneName(n)&&Object.values(i.legal).some(x=>x!=='-')&&lowest(n)<Infinity).map(([name,i])=>({name,key:fold(name),rank:i.extra.rank??1e6}));
+  const at=k=>k.startsWith(q)?0:k.includes(' '+q)?1:k.includes(q)?2:3;
+  const hits=q.length<2?[]:nameList.map(n=>({...n,at:at(n.key)})).filter(n=>n.at<3).sort((a,b)=>(b.key===q)-(a.key===q)||a.at-b.at||a.rank-b.rank).slice(0,8);
+  hintAt=Math.min(hintAt,hits.length-1);
+  box.innerHTML=hits.map((n,i)=>`<li role="option" id="hint${i}" aria-selected="${i===hintAt}"><a href="#budget-${encodeURIComponent(n.name)}" tabindex="-1"${i===hintAt?' class="on"':''}>${esc(n.name)}<span>${money(lowest(n.name))}</span></a></li>`).join('')||(q.length>1?'<li><a>No card has this name</a></li>':'');
+  box.hidden=!box.innerHTML;$('budfind').setAttribute('aria-expanded',!box.hidden);
+  if(hintAt>=0)$('budfind').setAttribute('aria-activedescendant','hint'+hintAt);else $('budfind').removeAttribute('aria-activedescendant');
+}
+const budgetFits=code=>(n,i)=>!code||'LR'.includes(i.legal[code]);
+function budgetCard(asked,coins){
+  const name=oneName(names.get(fold(asked))?.[0].name??fronts.get(fold(asked))?.[0].name??asked),info=facts.get(name),face=cheapestFace(name),now=lowest(name);
+  if(!info||now===Infinity)return`<p class="empty">There is no card with a price called ${esc(asked)}. Check the spelling.</p>`;
+  const all=swaps.all.like(name),{most,format,colors,type,sort}=budget;
+  const found=swaps.pick(swaps.all,facts,name,{price:lowest,most:parseFloat(most)||Infinity,allowed:budgetFits(format),colors:colors||null,type:!!type,sort});
+  const does=[...swaps.all.does(name)].map(k=>swaps.all.jobs[k]).sort((a,b)=>b.worth-a.worth).slice(0,5),caps=cur==='DKK'?[2,5,10,25,50,100,200]:[.25,.5,1,2,5,10,25];
+  const changer=info.extra.changer?' <span class="gc">Game Changer</span>':'';
+  return`<div class="wanted"><button class="face" ${face?`data-open="${esc(face.id)}"`:'disabled'} aria-label="Prices of ${esc(name)}"><span>${esc(name)}</span>${picture(face)?`<img src="${picture(face)}" alt="" width="488" height="680">`:''}</button>
+<div><h2>${esc(name)}</h2>${manaCost(info.cost)}<span class="sub">${esc(info.type)}</span><p class="big">${money(now)}</p><span class="sub">at the cheapest shop, in the cheapest version${changer}</span>${does.length?`<p>What it does:</p><ul>${does.map(j=>`<li>${esc(j.label)}</li>`).join('')}</ul>`:''}</div></div>
+${!all.length?`<p class="empty">${now<conv(.5,'USD')?'This card already costs so little that we don\'t look for cheaper ones.':'No cheaper card is close enough to this one.'}</p>`:`<div class="budfilts">${pick('budmost','Highest price',[['','Any cheaper card'],...caps.filter(n=>n<now).map(n=>[String(n),'Up to '+money(n)])],most)}
+${pick('budformat','Legal in',[['','Any format'],...Object.entries(rules.FORMATS).map(([k,f])=>[k,f.name])],format)}
+${pick('budcolors','Colors',[['','Fits the same decks'],['any','Any colors']],colors)}${pick('budtype','Card type',[['','Any type'],['1','Same type']],type)}${pick('budsort','Sort by',[['like','Best match'],['price','Lowest price'],['played','Most played']],sort)}${coins}</div>
+<p class="sub" role="status">${found.length?`${count(found.length,'cheaper card')}, from ${money(Math.min(...found.map(x=>x.price)))}.`:''}</p>
+${found.length?`<section class="rec"><ul>${found.slice(0,budgetShown).map(x=>budgetTile(x,name,now)).join('')}</ul></section>${found.length>budgetShown?'<button class="btn more" data-budmore>Show more</button>':''}`:'<p class="empty">No cheaper card matches. Try a higher price, any format or any colors.</p>'}`}
+<p class="sub">Cards are matched by what their rules text says${swaps.all.tagged?' and how players have tagged them at <a href="https://tagger.scryfall.com" target="_blank" rel="noopener">Scryfall Tagger</a>':''}, and those played more in Commander come first. It is a rule of thumb, so read the card before you buy it.</p>`;
+}
+function budgetTile(x,name,now){
+  const face=cheapestFace(x.name),{same,but}=swaps.compare(swaps.all,facts,name,x.name),gc=facts.get(x.name)?.extra.changer?' <span class="gc">Game Changer</span>':'';
+  return`<li><button class="face" ${face?`data-open="${esc(face.id)}"`:'disabled'} aria-label="Prices of ${esc(x.name)}"><span>${esc(x.name)}</span>${picture(face)?`<img src="${picture(face)}" alt="" loading="lazy" width="488" height="680">`:''}</button><b>${esc(x.name)}</b><span>${money(x.price)} <span class="saves">${lessBy(x,now)}</span>${gc}</span>${likeMark(x)}${same.length?`<span class="sub">${esc(cap(same.join(', ')))}</span>`:''}${but.length?`<span class="differs">But ${esc(but.join('; '))}</span>`:''}</li>`;
+}
+// Much played cards that cost a lot and have a close, cheap alternative.
+function budgetPairs(){
+  if(!pairs){
+    const dear=conv(8,'USD'),shown=new Set();pairs=[];
+    const wanted=swaps.all.names.map(n=>({name:n,rank:facts.get(n)?.extra.rank??1e6})).filter(x=>x.rank<3000).sort((a,b)=>a.rank-b.rank);
+    for(const{name}of wanted){
+      const now=lowest(name);if(now<dear||now===Infinity)continue;
+      const to=swaps.pick(swaps.all,facts,name,{price:lowest,most:now*.4})[0];
+      if(to&&to.like>=swaps.CLOSE[1][0]&&!shown.has(to.name)){shown.add(to.name);pairs.push({name,now,to})}
+    }
+  }
+  if(!pairs.length)return'';
+  const side=(n,p,less='')=>`${smallPic(cheapestFace(n))}<span><b>${esc(n)}</b>${money(p)}${less}</span>`;
+  return`<h3>Popular expensive cards and a cheaper one like each</h3><ul class="pairs">${pairs.slice(0,pairsShown).map(({name,now,to})=>`<li><a href="#budget-${encodeURIComponent(name)}">${side(name,now)}${side(to.name,to.price,` <span class="saves">${lessBy(to,now)}</span>`)}</a></li>`).join('')}</ul>${pairs.length>pairsShown?'<button class="btn more" data-pairsmore>Show more</button>':''}`;
+}
+$('budgetpage').onclick=e=>{
+  const b=e.target.closest('button');
+  if(b?.dataset.open)location.hash='c-'+b.dataset.open;
+  else if(b&&'budmore' in b.dataset){budgetShown+=24;drawBudget()}
+  else if(b&&'pairsmore' in b.dataset){pairsShown+=24;drawBudget()}
+};
+$('budgetpage').onchange=e=>{
+  const{id,value}=e.target,key={budmost:'most',budformat:'format',budcolors:'colors',budtype:'type',budsort:'sort'}[id];
+  if(id==='budcur'){budget.most='';$('cur').value=value;pairs=null;$('cur').onchange()}
+  if(key){budget[key]=value;budgetShown=24;drawBudget()}
+};
+$('budgetpage').oninput=e=>{if(e.target.id==='budfind'){hintAt=-1;drawHints()}};
+$('budgetpage').onkeydown=e=>{
+  if(e.target.id!=='budfind')return;
+  const n=$('budhints').querySelectorAll('[role=option]').length;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hintAt=n?(hintAt+(e.key==='ArrowDown'?1:n+(hintAt<0)-1))%n:-1;drawHints()}
+  if(e.key==='Escape')$('budhints').hidden=true;
+  if(e.key==='Enter')$('budhints').querySelectorAll('[role=option] a')[Math.max(0,hintAt)]?.click();
+};
+$('budgetpage').addEventListener('focusout',e=>{if(e.target.id==='budfind')setTimeout(()=>{if($('budhints')&&document.activeElement?.id!=='budfind')$('budhints').hidden=true},200)});
+
+// Cheaper swaps for a whole deck. chosen: which card to put in place of each line of the deck.
+let chosen=new Map(),swapsShown=20,swapSay='',swapOver=store.get('swapover','');
+const SAME='Cheapest version';
+async function drawSwaps(){
+  const box=$('dswaps'),say=t=>{box.innerHTML=`<p class="empty">${t}</p>`};
+  if(!swapsReady()||!rules)return say(swapsBroke()?NOSWAPS:'Loading cheaper swaps');
+  if(!recsMade)try{recsMade=await import('./recommend.js')}catch(e){console.error(e)}
+  if(tab!=='swaps'||$('dswaps')!==box)return;
+  const all=swapRows(),lines=new Set(all.map(r=>r.key));
+  for(const[k,o]of chosen){const r=all.find(r=>r.key===k);if(!r||r.name!==o.of)chosen.delete(k)}    // the deck was changed
+  const over=swapOver===''?conv(2,'USD'):parseFloat(swapOver),steps=cur==='DKK'?[5,10,20,50,100]:[1,2,5,10,20],list=all.filter(r=>r.price>=over-.004||chosen.has(r.key));
+  const saved=[...chosen].reduce((t,[k,o])=>{const r=all.find(r=>r.key===k);return t+r.qty*(r.price-o.price)},0),total=seen.v.best;
+  if(!lines.size)return say(seen.v.rows.length?'Nothing in this deck has a cheaper alternative.':'Add some cards first.');
+  const taken=new Map([...chosen].map(([k,o])=>[o.name,k]));
+  redraw('dswaps',()=>`<div class="swaptop">${pick('swapover','Show cards that cost',[...swapOver===''||steps.includes(+swapOver)?[]:[[swapOver,money(+swapOver)+' or more']],...steps.map(n=>[String(n),money(n)+' or more'])],swapOver===''?String(cur==='DKK'?10:2):swapOver)}
+<form id="goalform"><label>Bring the deck down to (${cur})<input id="goal" type="number" min="0" step="any" inputmode="decimal" placeholder="${Math.round(total/2)}"></label><button class="btn">Suggest swaps</button></form></div>
+<p class="sub">The deck costs ${money(total)} at the cheapest shops. Choose a cheaper card for any of these, or type an amount and get suggestions. Nothing changes until you press Make the swaps.</p>
+${swapSay?`<p role="status"><b>${esc(swapSay)}</b></p>`:''}
+${list.length?`<ul class="swaps">${list.slice(0,swapsShown).map(r=>{
+    const mine=chosen.get(r.key),free=r.options.filter(o=>!taken.has(o.name)||taken.get(o.name)===r.key),show=[...mine?[free.find(o=>o.name===mine.name)??mine]:[],...free.filter(o=>o.name!==mine?.name)].slice(0,3);
+    return`<li><div class="has1">${smallPic(r.row.face)}<div><button class="pv" data-open="${esc(r.row.card.id)}">${r.qty>1?r.qty+' × ':''}${esc(r.name)}</button><span class="sub">${money(r.price)}${r.qty>1?' each':''}</span>${r.combo?'<span class="sub">Part of a combo in this deck</span>':''}<a class="sub" href="#budget-${encodeURIComponent(r.name)}">All alternatives</a></div></div>
+<ul class="opts">${show.map(o=>swapOption(r,o,mine?.name===o.name)).join('')}</ul></li>`}).join('')}</ul>${list.length>swapsShown?'<button class="btn more" data-swapmore>Show more cards</button>':''}`:`<p class="empty">No card in this deck costs ${money(over)} or more and has a cheaper alternative.</p>`}
+${chosen.size?`<div class="swapbar" role="status"><p><b>${count(chosen.size,'swap')} chosen.</b> The deck goes from ${money(total)} to ${money(total-saved)}.</p><div><button data-swapclear data-key="swapclear">Clear</button><button class="go" data-swapgo data-key="swapgo">Make the ${chosen.size===1?'swap':'swaps'}</button></div></div>`:''}`);
+}
+function swapOption(r,o,on){
+  const{same,but}=o.same?{same:[],but:[]}:swaps.compare(swaps.all,facts,r.name,o.name,false),card=o.same?o.card:cheapestFace(o.name);
+  return`<li class="opt${on?' on':''}">${smallPic(card)}<div><button class="pv" data-open="${esc(card?.id)}">${esc(o.same?SAME:o.name)}</button><span class="sub">${money(o.price)}, <span class="saves">saves ${money(r.qty*(r.price-o.price))}</span></span>${o.same?`<span class="sub">The same card: ${esc(version(card))}</span>`:`${likeMark(o)} ${changerMark(o.name)}<span class="sub">${esc(but.length?'But '+but.join('; '):cap(same.slice(0,2).join(', ')))}</span>`}
+<button class="btn" data-swap="${r.key}" data-to="${esc(o.name)}" data-key="swap ${r.key} ${esc(o.name)}" aria-pressed="${on}" aria-label="Choose ${esc(o.same?SAME+' of '+o.name:o.name)} instead of ${esc(r.name)}">${on?'✓ Chosen':'Choose'}</button></div></li>`;
+}
+// The cards that could be cheaper, the most expensive first, each with its alternatives for this deck.
+function swapRows(){
+  const{v,loops}=seen,{colors,allowed}=fitsDeck(),have=new Set(v.rows.map(r=>r.name)),inCombo=new Set(loops?sure(loops).flatMap(c=>c.cards):[]);
+  const about=recsMade?.themes(v.rows,facts)??{weights:{},tribes:{}},known=new Map(),price=n=>{if(!known.has(n))known.set(n,lowest(n));return known.get(n)};
+  // A card that also fits what the deck is about goes up a little.
+  const bonus=(n,i)=>1+Math.min(.25,.05*[...i.extra.does??''].reduce((t,k)=>t+(about.weights[k]??0),0)+(Object.keys(about.tribes).some(k=>i.type.includes(k)||i.extra.names?.includes(k))?.12:0));
+  return v.rows.filter(r=>r.info&&(r.part==='Main deck'||r.part==='Sideboard'||r.part==='Companion'||r.part==='Commander')).map(r=>{
+    const now=r.card.lo,name=oneName(r.name),low=price(name),options=[];
+    if(low<now*.9)options.push({name,same:true,card:printings({name,fin:'',set:'',num:''}).found.reduce((a,c)=>c.lo<a.lo?c:a),like:100,price:low,saves:now-low});
+    // A commander is what the deck is built around, so only a cheaper version is suggested for it.
+    if(r.part==='Main deck'||r.part==='Sideboard')options.push(...swaps.pick(swaps.all,facts,name,{price,from:now,colors:colors??'any',allowed:(n,i)=>allowed(n,i)&&!have.has(n),bonus}));
+    return{key:r.line,row:r,name:r.name,qty:r.qty,price:now,combo:inCombo.has(r.name),keep:inCombo.has(r.name)?2:1,options:options.slice(0,12)};
+  }).filter(r=>r.options.length).sort((a,b)=>b.price*b.qty-a.price*a.qty);
+}
+function suggestSwaps(goal){
+  const total=seen.v.best,{picks,total:left}=swaps.plan(swapRows(),total,goal);
+  chosen=new Map([...picks].map(([k,o])=>[k,{...o,of:seen.v.rows.find(r=>r.line===k).name}]));
+  swapSay=goal>=total?`The deck already costs ${money(total)}.`:left>goal+.004?`The lowest these swaps can bring the deck to is ${money(left)}. They are all chosen below.`:`These ${count(picks.size,'swap')} bring the deck to ${money(left)} and change it as little as possible.`;
+  swapsShown=Math.max(20,swapRows().length);drawSwaps();
+}
+function pressSwap(b){
+  const d=b.dataset;
+  if(d.swap){
+    const key=+d.swap,r=swapRows().find(r=>r.key===key),o=r?.options.find(o=>o.name===d.to);
+    if(chosen.get(key)?.name===d.to)chosen.delete(key);else if(o)chosen.set(key,{...o,of:r.name});
+    swapSay='';drawSwaps();
+  }
+  if('swapmore' in d){swapsShown+=20;drawSwaps()}
+  if('swapclear' in d){chosen.clear();swapSay='';drawSwaps()}
+  if('swapgo' in d){
+    const id=openId(),all=lines(id),n=chosen.size,was=seen.v.best;
+    for(const[line,o]of chosen)all[line]=withPrinting(all[line],o.name,null);
+    chosen=new Map();
+    changeText(id,all.join('\n')).then(()=>{swapSay=`Made ${count(n,'swap')}. The deck went from ${money(was)} to ${money(seen.v.best)}. Press Undo at the top to take it back.`;drawSwaps();$('dframe').querySelector('.dtabs').scrollIntoView({block:'start'})});
+  }
+}
+$('deckpage').addEventListener('submit',e=>{if(e.target.id==='goalform'){e.preventDefault();const goal=parseFloat($('goal').value);if(goal>=0)suggestSwaps(goal)}});
 
 // What the cards in a Play Booster are worth on average, from the odds in boosters.json.
 let boosters=null,boostersFailed=false;
@@ -1960,9 +2189,11 @@ $('gamepage').onchange=$('gamedlg').onchange=e=>{
 
 const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
   if($('dlg').open)$('dlg').close();
-  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|join-\w+-\w+)$/.test(location.hash)?location.hash:'';
-  if(to!==place){place=to;boxShown=100;leaveDeck();leaveGames();resetFinder();found=null;foundProblem='';scrollTo(0,0);dropUntouched()}
+  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|join-\w+-\w+|budget(-.+)?)$/.test(location.hash)?location.hash:'';
+  let opened=false;
+  if(to!==place){place=to;boxShown=100;leaveDeck();leaveGames();resetFinder();resetBudget();found=null;foundProblem='';scrollTo(0,0);dropUntouched();opened=true}
   showPage();openPending();
+  if(opened&&budgetName())$('budgetpage').scrollIntoView();
 };
 
 const FIELDS=['q','sort','dir','span','set','finish','ver','rar','min'];
@@ -1975,7 +2206,7 @@ document.querySelector('#prices thead').onclick=e=>{
   $('sort').value=k;save();redo();
 };
 let timer;for(const i of FIELDS)$(i).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{save();redo()},i==='q'?120:0)});
-$('cur').onchange=()=>{const old=cur;cur=$('cur').value;$('min').value=Math.round((parseFloat($('min').value)||0)/data.rates[old]*data.rates[cur]*100)/100;save();price();redo();drawDecks();drawBoxes()};
+$('cur').onchange=()=>{const old=cur;cur=$('cur').value;$('min').value=Math.round((parseFloat($('min').value)||0)/data.rates[old]*data.rates[cur]*100)/100;save();price();pairs=null;swapOver='';redo();drawDecks();drawBoxes();drawBudget()};
 $('shops').onchange=()=>{on=[...document.querySelectorAll('#shops input')].map(b=>b.checked);showShops();if(data){save();compare();redo()}};
 $('watched').onclick=()=>{onlyWatched=!onlyWatched;$('watched').setAttribute('aria-pressed',onlyWatched);redo()};
 $('more').onclick=()=>{shown+=100;list()};
@@ -2081,6 +2312,6 @@ fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   showShops();
   if($('verbox').hidden)$('ver').value='';
   cur=$('cur').value;price();redo();route();showPage();
-}).catch(()=>{failed=true;drawDecks();drawBoxes();$('lead').textContent='The prices did not load.';$('list').innerHTML='<tr><td colspan="8" class="empty">Run build.py to create the price data, then reload this page.</td></tr>'});
+}).catch(()=>{failed=true;drawDecks();drawBoxes();drawBudget();$('lead').textContent='The prices did not load.';$('list').innerHTML='<tr><td colspan="8" class="empty">Run build.py to create the price data, then reload this page.</td></tr>'});
 }</script>
 </body></html>

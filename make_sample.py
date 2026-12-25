@@ -11,6 +11,8 @@ import uuid
 from pathlib import Path
 
 rnd = random.Random(7)
+RULES = ["Draw two cards.", "Destroy target creature.", "Counter target spell.", "{T}: Add {G}.",
+         "Creatures you control get +1/+1.", "Whenever you gain life, draw a card.", "Destroy all creatures."]
 OUT = Path(__file__).resolve().parent / "sample"
 SETS = {"SM1": "Sample Set One", "SM2": "Sample Set Two", "SM3": "Sample Set Three"}
 FIRST = ["Ashen", "Tidal", "Gilded", "Hollow", "Verdant", "Storm", "Ember", "Silent", "Ancient", "Mirror"]
@@ -31,7 +33,7 @@ def main():
             "name": name, "setCode": rnd.choice(list(SETS)), "number": str(i + 1),
             "rarity": rnd.choice(["rare", "mythic", "uncommon"]), "purchaseUrls": {},
             "types": rnd.choice([["Land"], ["Creature"], ["Artifact", "Creature"], ["Instant"], ["Sorcery"], ["Enchantment"]]),
-            "identifiers": {}, "manaCost": f"{{{i % 5}}}{{{color}}}", "manaValue": i % 5 + 1,
+            "identifiers": {}, "text": rnd.choice(RULES), "manaCost": f"{{{i % 5}}}{{{color}}}", "manaValue": i % 5 + 1,
             "colorIdentity": [color], "legalities": {"commander": "Legal", "modern": rnd.choice(["Legal", "Banned"])},
         }
         base = rnd.lognormvariate(2.6, 0.9)
