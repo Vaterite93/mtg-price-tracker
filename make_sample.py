@@ -29,10 +29,11 @@ def main():
     for i, name in enumerate(names[:64]):
         uid = str(uuid.UUID(int=rnd.getrandbits(128), version=4))
         color = rnd.choice("WUBRG")
+        types = rnd.choice([["Land"], ["Creature"], ["Artifact", "Creature"], ["Instant"], ["Sorcery"], ["Enchantment"]])
         cards[uid] = {
             "name": name, "setCode": rnd.choice(list(SETS)), "number": str(i + 1),
             "rarity": rnd.choice(["rare", "mythic", "uncommon"]), "purchaseUrls": {},
-            "types": rnd.choice([["Land"], ["Creature"], ["Artifact", "Creature"], ["Instant"], ["Sorcery"], ["Enchantment"]]),
+            "types": types, "type": " ".join(types), **({"power": "2", "toughness": "3"} if "Creature" in types else {}),
             "identifiers": {}, "text": rnd.choice(RULES), "manaCost": f"{{{i % 5}}}{{{color}}}", "manaValue": i % 5 + 1,
             "colorIdentity": [color], "legalities": {"commander": "Legal", "modern": rnd.choice(["Legal", "Banned"])},
         }

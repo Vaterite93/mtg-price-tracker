@@ -466,11 +466,22 @@ def rules_of(card):
             "oracle": (card.get("identifiers") or {}).get("scryfallOracleId")}
 
 
+def face_text(card):
+    """What the card window shows of one face: name, mana cost, type, Oracle text, and power and toughness or the like."""
+    stats = (f"{card['power']}/{card['toughness']}" if card.get("power") is not None else
+             f"Loyalty {card['loyalty']}" if card.get("loyalty") else
+             f"Defense {card['defense']}" if card.get("defense") else "")
+    return [card.get("faceName") or card["name"], card.get("manaCost") or "", card.get("type") or "",
+            card.get("text") or "", stats]
+
+
 def read_cards(path, wanted, released, kinds):
     """The printings with a price, and for each card name among them deck_facts and rules_of its faces."""
-    cards, facts, halves, rules, backs = {}, {}, {}, {}, {}
+    cards, facts, halves, rules, backs, others = {}, {}, {}, {}, {}, {}
     with gzip.open(path, "rb") as f:
         for uuid, c in ijson.kvitems(f, "data", use_float=True):
+            if c.get("side") not in (None, "a"):
+                others[uuid] = c["side"], face_text(c)
             # The faces of a two-sided card share one price, so keep the front.
             if uuid in wanted and c.get("side") in (None, "a"):
                 cards[uuid] = {
@@ -479,6 +490,7 @@ def read_cards(path, wanted, released, kinds):
                     "scryfall": (c.get("identifiers") or {}).get("scryfallId", ""),
                     "versions": versions(c, released.get(c["setCode"], "")),
                     "types": "".join(k for t, k in TYPES.items() if t in (c.get("types") or [])),
+                    "faces": [face_text(c)], "others": c.get("otherFaceIds") or [],
                 }
                 # Some printings, such as gold-bordered ones, are legal nowhere, so use the one that
                 # is legal in the most formats.
@@ -490,6 +502,11 @@ def read_cards(path, wanted, released, kinds):
                 backs.setdefault(c["name"], rules_of(c))
                 if c.get("layout") in ("split", "aftermath"):
                     halves[c["name"]] = c.get("manaCost") or ""
+    for c in cards.values():
+        for _, face in sorted(others[u] for u in c.pop("others") if u in others):
+            if face not in c["faces"]:      # some cards have the same front twice
+                c["faces"].append(face)
+        c["faces"] = [f for f in c["faces"] if f[2] != "Card"]      # art cards have no rules
     for name, cost in halves.items():
         if name in facts and cost:
             facts[name][0] += " // " + cost
@@ -792,7 +809,7 @@ def build(source, site, min_usd, sample):
             for span in SPANS:
                 older[span].append(far[span])
             days = thin(shops, latest, rates)
-            entry = {"d": days, "u": {}}
+            entry = {"d": days, "u": {}, "t": c["faces"]}
             for s, _, _ in SHOPS:
                 if s in shops:
                     entry[s] = [shops[s].get(d) for d in days]

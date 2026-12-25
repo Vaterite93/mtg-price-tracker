@@ -303,6 +303,8 @@ dialog::backdrop{background:rgb(30 5 12/.6)}
 .card.noimg{grid-template-columns:1fr}
 .card img{width:100%;border-radius:4.75%/3.5%;display:block;background:var(--line);aspect-ratio:488/680}
 .card h2{font-size:32px;padding-right:48px}
+.oracle{margin-top:18px;max-width:68ch;font-size:18px;line-height:1.5;overflow-wrap:anywhere}.oracle p{margin:8px 0 0}.oracle section+section{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}#cardin .oracle h3,.oracle h3{margin:0;font-size:19px}
+.oracle .kind{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:0;font-size:16px;font-weight:650}.oracle .pip{min-width:21px;height:21px;border-radius:11px;font-size:13px;margin:0 1px;vertical-align:1px}.oracle .loy{font-weight:750}.oracle .stats{font-weight:750}
 .close{position:absolute;right:14px;top:14px;width:44px;height:44px;border:0;border-radius:6px;background:var(--hover);font-size:22px}
 #who .in{padding:28px}#who h2{font-size:28px;padding-right:48px}#who{width:min(520px,100vw - 24px)}
 #who form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:20px}
@@ -628,6 +630,7 @@ async function open(id){
   const img=/^[0-9a-f-]{36}$/.test(c.sf)?`<div><img alt="${esc(c.name)}" src="https://cards.scryfall.io/normal/front/${c.sf[0]}/${c.sf[1]}/${c.sf}.jpg"></div>`:'';
   dlg.innerHTML=`<button class="close" aria-label="Close">×</button><div class="card ${img?'':'noimg'}">${img}<div><h2 id="dname">${esc(c.name)}</h2><span class="sub">${esc(c.setName)} #${esc(c.num)}, ${[...verNames(c),FIN[c.fin]].join(', ').toLowerCase()}${c.rar?', '+esc(c.rar):''}</span>
 <button class="btn" id="dstar" data-star="${esc(c.id)}"></button>
+<div class="oracle" id="dtext"><p class="sub">Loading card text</p></div>
 <div class="shops">${SHOPS.map(([k,n],i)=>inCard(i)?`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b><span id="u-${k}"></span></div>`:'').join('')}</div>
 <div class="ranges">${[30,90,180,365,730,1095].map(r=>[r,SPAN[r]]).map(([r,n])=>`<button class="btn" data-range="${r}" aria-pressed="${r===range}">${n}</button>`).join('')}</div>
 <div id="chart"><p class="sub">Loading history</p></div><div id="near"></div><div id="then"></div><details><summary>History as a table</summary><div class="hist" id="hist"></div></details></div></div>`;
@@ -639,9 +642,20 @@ async function open(id){
     const h=(await getHistory(id.slice(0,3)))[id];
     if(location.hash.slice(3)!==id)return;
     chart=h;
+    $('dtext').innerHTML=oracle(h.t);
     for(const[k]of SHOPS)if($('u-'+k)&&/^https:\/\//.test(h.u[k]||''))$('u-'+k).innerHTML=`<a href="${esc(h.u[k])}" target="_blank" rel="noopener">View at shop</a>`;
     drawThen();draw();
-  }catch{if($('chart'))$('chart').textContent='The price history did not load. Close this card and open it again.'}
+  }catch{if(!chart&&$('dtext'))$('dtext').innerHTML=NOTEXT;if($('chart'))$('chart').textContent='The price history did not load. Close this card and open it again.'}
+}
+// The Oracle text of a card, larger than on the picture. faces is [[name, mana cost, type, text, stats]] from build.py.
+// brief leaves out the cost and type, where the window already has them.
+const NOTEXT='<p class="sub">The card text did not load. Close this card and open it again.</p>';
+const SYMBOL={T:'Tap',Q:'Untap',E:'Energy',S:'Snow mana',CHAOS:'Chaos',TK:'Ticket'};
+const symbol=s=>`<span role="img" aria-label="${esc(SYMBOL[s]??s)}" title="${esc(SYMBOL[s]??s)}">${pip(s)}</span>`;
+const rulesLine=line=>`<p>${esc(line).replace(/^\[([^\]]+)\]:/,'<span class="loy">$1:</span>').replace(/\([^()]*\)/g,'<i>$&</i>').replace(/\{([^{}]+)\}/g,(_,s)=>symbol(s))}</p>`;
+function oracle(faces,brief){
+  const several=faces?.length>1;
+  return(faces??[]).map(([name,cost,type,text,stats])=>`<section>${several?`<h3>${esc(name)}</h3>`:''}${brief&&!several?'':`<p class="kind">${esc(type)}${manaCost(cost)}</p>`}${text.split('\n').filter(Boolean).map(rulesLine).join('')}${stats?`<p class="stats">${esc(stats)}</p>`:''}</section>`).join('');
 }
 // What each shop asked on a day long ago, and the change since then.
 function drawThen(){
@@ -1398,7 +1412,17 @@ function openWindow(html,wide){
 $('deckdlg').addEventListener('close',()=>{cardWindow=tagging=null;versionFind='';$('deckdlg').innerHTML=''});
 const sayWindow=t=>{$('dlgsay').textContent=t};
 const SAY='<p class="bad" id="dlgsay" role="alert"></p>';
-function openCard(line){cardWindow=line;versionFind='';openWindow('<div id="cardin"></div>',true);drawCardWindow()}
+function openCard(line){cardWindow=line;versionFind='';openWindow('<div id="cardin"></div>',true);drawCardWindow();loadText()}
+// The card text by name, so that it stays when another version is picked.
+const texts=new Map();
+async function loadText(){
+  const c=seen.v.rows.find(r=>r.line===cardWindow)?.card;
+  if(!c||texts.has(c.name))return;
+  let html=NOTEXT;
+  try{const faces=(await getHistory(c.id.slice(0,3)))[c.id].t;texts.set(c.name,faces);html=oracle(faces,true)}catch{}
+  const box=$('cardtext');
+  if(box?.dataset.of===c.name)box.innerHTML=html;
+}
 function drawCardWindow(){
   const r=seen.v.rows.find(r=>r.line===cardWindow);
   if(!r)return $('deckdlg').close();
@@ -1407,6 +1431,7 @@ function drawCardWindow(){
     const match=all.filter(c=>words.every(w=>plain(version(c)+' '+c.set).includes(w))),every=uniqueTags([...deckTags(seen.v),...Object.values(decks).flatMap(d=>deckTags(readDeck(d.text)))]).sort(collate);
     const img=picture(r.face);
     return`<div class="card ${img?'':'noimg'}">${img?`<div><img src="${img}" alt="${esc(r.card.name)}"></div>`:''}<div><h2 id="dlgtitle">${esc(r.card.name)}</h2>${manaCost(r.info?.cost)}<span class="sub">${esc(r.info?.type??'')}</span>${seen.state?.bad.has(r.card.name)?'<p class="bad">Not allowed in this deck\'s format. See the problems listed at the top of the deck.</p>':''}
+<div class="oracle" id="cardtext" data-of="${esc(r.card.name)}">${texts.has(r.card.name)?oracle(texts.get(r.card.name),true):'<p class="sub">Loading card text</p>'}</div>
 <div class="cardset"><div><span class="sub">Copies</span><span class="qty"><button data-qty="${r.qty-1}" data-line="${r.line}" data-key="less" aria-label="${r.qty>1?'One less':'Remove'}">${r.qty>1?'−':'×'}</button><span>${r.qty}</span><button data-qty="${r.qty+1}" data-line="${r.line}" data-key="more" aria-label="One more">+</button></span></div>${pick('cardpart','Part of the deck',PARTS.map(p=>[p,p]),r.part)}<button class="btn" data-open="${esc(r.card.id)}">Prices and history</button></div>
 <fieldset><legend>Tags</legend><div class="tagpick">${every.map(t=>`<label><input type="checkbox" data-tagbox="${esc(t)}" data-key="tag ${esc(t)}"${r.tags.some(x=>sameTag(x,t))?' checked':''}><span>${esc(t)}</span></label>`).join('')}</div><form id="tagadd"><input id="tagnew" maxlength="30" autocomplete="off" placeholder="New tag, such as Ramp" aria-label="New tag"><button class="btn">Add tag</button></form></fieldset>
 <h3>Version</h3><p class="sub">${r.any?`The cheapest version is used: ${esc(version(r.card))}.`:`${esc(version(r.card))}.`}</p>
