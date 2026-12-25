@@ -354,6 +354,28 @@ let login=null,fire=null,account=null,joining=null,stopSync=null,problem='';
 // The name of the person signed in at the last visit, shown until Google has confirmed it.
 // It is true instead of a name when saved by an older version of this page.
 let restoring=store.get('signed',false);
+// The person Google has confirmed, also while their account can't be reached. unsaved: this browser didn't keep the login.
+let signedIn=null,unsaved=false;
+const UNREACHED='Your account could not be reached. The site keeps trying, and you are still signed in.';
+// Whether Google's code has saved a login in this browser, which is what counts after a refresh.
+function savedLogin(){
+  try{if(Object.keys(localStorage).some(k=>k.startsWith('firebase:authUser:')))return Promise.resolve(true)}catch{}
+  return new Promise(done=>{
+    try{
+      const open=indexedDB.open('firebaseLocalStorageDb');
+      open.onupgradeneeded=()=>open.transaction.abort();    // there was none, so don't leave an empty one behind
+      open.onerror=open.onblocked=()=>done(false);
+      open.onsuccess=()=>{
+        const db=open.result,end=v=>{db.close();done(v)};
+        try{
+          const all=db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAllKeys();
+          all.onsuccess=()=>end(all.result.some(k=>String(k).startsWith('firebase:authUser:')));
+          all.onerror=()=>end(false);
+        }catch{end(false)}
+      };
+    }catch{done(false)}
+  });
+}
 function loadFire(){
   return fire??=(async()=>{
     const[app,auth,db]=await Promise.all(['app','auth','firestore'].map(n=>import(`${SDK}${n}.js`)));
@@ -364,10 +386,10 @@ function loadFire(){
 }
 // Sign the person from the last visit in again.
 function restore(){
-  restoring=store.get('signed',false);showWatch();
+  restoring=signedIn?.displayName||store.get('signed',false)||true;showWatch();
   joining??=loadFire().catch(()=>{}).then(()=>{
     joining=null;restoring=false;showWatch();
-    if(!account&&store.get('signed',false))problem||='Your account could not be reached. Check your connection and try again.';
+    if(!account&&(signedIn||store.get('signed',false)))problem||=signedIn?UNREACHED:'Your account could not be reached. Check your connection and try again.';
     if(!account&&$('who').open)drawPeople();
     if(!account)drawDecks();
   });
@@ -376,11 +398,12 @@ function restore(){
 function follow(f,user){
   const left=!!account,name=user&&(user.displayName||user.email||'My profile');
   if(left){leaveDeck();dropGroups();$('deckpage').innerHTML=$('gamepage').innerHTML=''}    // nothing of this account stays on screen
-  stopSync?.();stopSync=null;account=null;restoring=name||false;store.set('signed',restoring);
+  stopSync?.();stopSync=null;account=null;signedIn=user;restoring=name||false;if(!user)unsaved=false;store.set('signed',restoring);
   if(!user){left?refreshWatch():showWatch();return Promise.resolve()}
   return new Promise(ready=>{
     const ref=f.doc(f.store,'profiles',user.uid);
-    stopSync=f.onSnapshot(ref,snap=>{
+    let tries=0,timer;
+    const listen=()=>f.onSnapshot(ref,snap=>{
       if(!snap.exists()){
         // A new account starts with the cards already watched on this device. Decks are only moved
         // when asked, because someone else may have made them.
@@ -388,9 +411,17 @@ function follow(f,user){
         else{restoring=false;showWatch();drawDecks();ready()}    // no connection; this runs again once there is one
         return;
       }
+      tries=0;
       restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{},groups:snap.data().groups??[]};
       problem='';refreshWatch();ready();
-    },e=>{restoring=false;lost(e);f.signOut(f.me);ready()});
+    },e=>{
+      // Being refused once is no reason to sign the person out: listening stops, so start again a little later.
+      console.error(e);restoring=false;problem=UNREACHED;
+      timer=setTimeout(()=>{stop=listen()},Math.min(60,3*2**tries++)*1000);
+      showWatch();if($('who').open)drawPeople();drawDecks();ready();
+    });
+    let stop=listen();
+    stopSync=()=>{clearTimeout(timer);stop()};
   });
 }
 function lost(e){console.error(e);problem='Your saved cards and decks could not be reached, so the last change may not be saved. Try again in a moment.';if($('who').open)drawPeople();else openPeople()}
@@ -423,7 +454,7 @@ function saveWatch(){
   if(p){p.watch=[...watch];store.set('profiles',people)}else store.set('watch',[...watch]);
 }
 function showWatch(){
-  $('me').textContent=account?.name??(restoring?restoring===true?'Signing in':restoring:null)??person()?.name??(login?store.get('signed',false)?'Not connected':'Sign in':people.list.length?'Choose profile':'Create profile');
+  $('me').textContent=account?.name??(restoring?restoring===true?'Signing in':restoring:null)??person()?.name??(login?signedIn||store.get('signed',false)?'Not connected':'Sign in':people.list.length?'Choose profile':'Create profile');
   $('watched').textContent=`Watch list (${watch.size.toLocaleString('en-US')})`;
   document.querySelectorAll('[data-star]').forEach(b=>{
     const on=watch.has(b.dataset.star);b.setAttribute('aria-pressed',on);
@@ -462,13 +493,14 @@ const decksHere=()=>Object.keys(localDecks()).length;
 function drawAccount(){
   const extra=newWatch().length,left=decksHere();
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
-<p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} and ${count(Object.keys(decks).length,'deck')} are on every device where you sign in.</p>${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+<p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} and ${count(Object.keys(decks).length,'deck')} are on every device where you sign in.</p>${unsaved?'<p class="bad" role="alert">This browser did not save your login, so you will be signed out when the page is refreshed. Allow this site to save data in the browser settings, or leave private browsing.</p>':''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
 ${removing==='account'?`<p>Delete your account on this site, with its watch list and decks? Your public decks are removed too.${account.groups.length?' You also leave your playgroups, but the games you played stay there with your player name.':''}</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
 `${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}${left?`<button class="btn" data-move>Move ${count(left,'deck')} from this browser to your account</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
 }
 function drawPeople(){
   if(account)return drawAccount();
   if(restoring)return $('who').innerHTML='<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">Your profile</h2><p class="sub" role="status">Getting your account.</p></div>';
+  if(signedIn)return $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(signedIn.displayName||signedIn.email||'My profile')}</h2><p class="bad" role="alert">${problem||UNREACHED}</p><button class="btn" data-out>Sign out</button></div>`;
   const has=people.list.length;
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${login?'Your profile':has?'Profiles':'Create a profile'}</h2>
 ${login?`<p class="sub">Sign in to use your watch list and decks on all your devices.</p><button class="btn main" data-in>Sign in with Google</button>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
@@ -913,6 +945,7 @@ function drawDecks(){
   const left=account?decksHere():0;
   const note=left?`<div class="note"><p><b>${count(left,'deck')} made without signing in ${left===1?'is':'are'} still saved in this browser.</b> Anyone who uses this browser can see ${left===1?'it':'them'}. Move ${left===1?'it':'them'} to keep ${left===1?'it':'them'} private.</p><p><button class="btn" data-move>Move to my account</button></p></div>`:
     restoring?'<p class="sub" role="status">Getting your account.</p>':
+    signedIn&&!account?`<p class="bad" role="alert">${UNREACHED}</p>`:
     account?'<p class="sub">Only you can see your decks, except the ones you make public.</p>':
     `<p class="sub">Decks made without signing in are saved in this browser, where anyone who uses it can see them.${login?' Sign in to keep your decks private.':''}</p>${login?'<button class="btn" data-signin>Sign in</button>':''}`;
   const all=Object.entries(decks).sort((a,b)=>collate(a[1].name,b[1].name));
@@ -970,7 +1003,7 @@ function drawHead(){
   const shared=rules&&meta.code&&rules.FORMATS[meta.code].name||meta.format;
   const link=`#public-${deck.share}`,average=rules?.stats(v.rows).average;
   const about=`${shareProblem?`<p class="bad" role="alert">${shareProblem}</p>`:''}${!own?'<p class="sub">Public deck. Only the person who made it can change it.</p>':deck.share?`<p class="sub">Anyone can view this deck under <a href="#publicdecks">Public decks</a> or with <a href="${esc(link)}">its link</a>. Your name is not shown. <button class="btn" data-copy="${esc(link)}">Copy link</button></p>`:
-    account?'<p class="sub">Only you can see this deck.</p>':login&&!restoring?'<p class="sub">Sign in to be able to make this deck public.</p>':''}`;
+    account?'<p class="sub">Only you can see this deck.</p>':login&&!restoring&&!signedIn?'<p class="sub">Sign in to be able to make this deck public.</p>':''}`;
   const legal=!state?'':state.errors.length?`<details id="dissues" class="issues"><summary>${count(state.errors.length,'problem')} in ${esc(shared)}</summary><ul>${state.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></details>`:
     state.left||v.bad.length?'':`<span class="fine">✓ Legal in ${esc(shared)}</span>`;
   const size=state&&(state.exact||state.left)?`<b>${state.main}</b> of ${state.target} cards`:`<b>${v.n}</b> ${v.n===1?'card':'cards'}`;
@@ -1684,6 +1717,7 @@ function drawGames(){
   if(gamesFailed||login===false)return box.innerHTML=say(gamesFailed?'The games did not load. Reload the page to try again.':'This site has no login, so games can\'t be shared.');
   if(login===null||!G||restoring)return box.innerHTML=say(restoring?'Getting your account.':'Loading games');
   const bad=gameProblem?`<p class="bad" role="alert">${gameProblem}</p>`:'';
+  if(signedIn&&!account)return box.innerHTML=say(UNREACHED);
   if(!account)return box.innerHTML=`<h2>${joinPage?'You are invited to a playgroup':'Games'}</h2>
 <p>${joinPage?'Sign in to join your friends and see the games you play together.':'Save the games you play with your friends and see how often each deck wins.'}</p><button class="btn main" data-signin>Sign in</button>`;
   if(joinPage){
@@ -1959,7 +1993,7 @@ $('dlg').onclick=e=>{
 $('dlg').addEventListener('close',()=>{chart=null;if(/^#c-/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+place)});
 function openPeople(){
   editing=removing=null;
-  if(login&&!account&&store.get('signed',false))restore();
+  if(login&&!signedIn&&store.get('signed',false))restore();
   drawPeople();$('who').showModal();
   ($('who').querySelector('[data-in]')||(!account&&!people.list.length&&$('pname'))||$('who').querySelector('.close')).focus();
   if(login)loadFire().catch(()=>{});    // ready before the button is pressed, or the browser blocks Google's window
@@ -1970,7 +2004,8 @@ async function signIn(){
   try{
     const f=await loadFire();
     await f.signInWithPopup(f.me,new f.GoogleAuthProvider());
-    $('who').close();
+    unsaved=!await savedLogin();
+    if(unsaved)drawPeople();else $('who').close();
   }catch(e){
     if(/popup-closed|cancelled-popup/.test(e.code))return;
     console.error(e);
@@ -2019,8 +2054,9 @@ $('who').onsubmit=e=>{
 // Another tab changed the watch list, the decks or the profiles.
 addEventListener('storage',e=>{if(e.key==='mtg-profiles'||e.key==='mtg-watch'||e.key==='mtg-decks'){editing=removing=null;refreshWatch()}});
 loadWatch();showWatch();
-import('./login-config.js').then(m=>{
+import('./login-config.js').then(async m=>{
   login=m.default||false;
+  if(login&&!restoring)restoring=await savedLogin();    // signed in, but this page's own note of it is gone
   if(login&&restoring)restore();else restoring=false;
   showWatch();drawDecks();
 }).catch(()=>{login??=false;restoring=false;showWatch();drawDecks()});
