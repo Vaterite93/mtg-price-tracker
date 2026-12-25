@@ -47,7 +47,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 |---|---|
 | `build.py` | Downloads the data, filters it and writes `site/data/` |
 | `backfill.py` | Collected the older prices, once |
-| `site/index.html` | The whole website |
+| `site/index.html` | The website |
+| `site/deck-rules.js` | What each format allows, and the deck statistics |
+| `site/playtest.js` | The table for trying out a deck |
 | `site/login-config.js` | Which Firebase project handles login |
 | `firestore.rules` | Who can read and change saved watch lists and decks |
 | `make_sample.py` | Writes made-up data for testing |
@@ -82,20 +84,24 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 - **Versions** such as extended art, showcase and borderless come from MTGJSON's
   card details. A card can be more than one. Retro frame means the pre-2003 frame
   in a set released since, and special foil means surge, textured and similar.
-- **Decks:** paste a deck list on the Decks page to see what it costs at each shop,
+- **Decks:** a deck shows what it costs at each shop,
   and when each card is bought where it is cheapest. A line with a set code and number
   is priced as that version, and `*F*` means foil. Other lines use the cheapest version,
   leaving out tokens, art cards, oversized cards and gold-bordered or anniversary
-  replicas. The sideboard is counted and the maybeboard is not. Only the text of the
+  replicas. The sideboard is counted and the maybeboard is shown but not counted. Only the text of the
   list is saved, so the totals follow the daily prices.
-- **Deck builder:** on a deck's own page, cards can be searched for, added, counted up and down
-  and tagged. The search goes from the visitor's browser straight to
-  [Scryfall](https://scryfall.com/docs/syntax), so its filters such as `t:instant c:red` work.
-  Each change edits one line of the saved deck list, so "Edit as text" always shows the same deck.
-- **Tags:** card types come from MTGJSON through `build.py` and can group the deck. A card with
-  several types is grouped under the first one in `TYPES` in `site/index.html`. Custom tags are
-  kept in the deck list as `#Ramp` after the card, the way Moxfield writes them, so they are
-  included when a deck is made public and need no change to `firestore.rules`.
+- **Deck builder:** New deck opens a page for building it. Cards are found through
+  [Scryfall](https://scryfall.com/docs/syntax), straight from the visitor's browser, so its filters
+  such as `t:instant c:red` work. The deck can be shown as stacks, pictures, a list or prices, and
+  cards can be dragged between its parts. Each change edits one line of the saved deck list, so
+  "Edit as text" always shows the same deck.
+- **What a deck list holds:** custom tags are kept as `#Ramp` after the card, the way Moxfield writes
+  them. The format is the line `// Format: Commander`, and each line of the description starts with
+  `//>`. Everything is in the one text, so public decks include it and `firestore.rules` does not need
+  to change.
+- **Formats, statistics and playtest:** `build.py` writes `decks.json` with each card's cost, colors,
+  legality and Game Changer status from MTGJSON. The rules for deck size, copies and commanders are
+  in `site/deck-rules.js`. The playtest table is `site/playtest.js` and knows no card rules.
 - **Who can see a deck:** decks in an account are private unless their owner makes them
   public, which `firestore.rules` enforces. A public deck has a copy in the `shared`
   collection that anyone can view, on the Public decks page or by its link, without the
