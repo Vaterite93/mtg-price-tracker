@@ -21,10 +21,14 @@ button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}
 
 <style>
 header{background:#2c3039;color:#fff;padding-bottom:20px}
-.banner{display:grid;place-items:center;height:clamp(220px,24vw,320px);margin-bottom:18px;
-background:url(crystals-left.svg?v=3) left/auto 100% no-repeat,url(crystals-right.svg?v=3) right/auto 100% no-repeat,radial-gradient(ellipse at center,#5a6070,#434854 55%,#2c3039)}
-.banner h1{max-width:min(9em,100vw - 400px);text-align:center;font:400 clamp(23px,2.6vw + 17px,58px)/1.1 Marcellus,Georgia,serif;color:#f3ead6}
-@media (max-width:660px){.banner{height:260px;background-position:left min(0px,25vw - 94px) top,right min(0px,25vw - 94px) top,center;background-image:url(crystals-left-phone.svg?v=3),url(crystals-right-phone.svg?v=3),radial-gradient(ellipse at center,#5a6070,#434854 55%,#2c3039)}.banner h1{max-width:min(9em,100vw - 210px);font-size:28px}}
+.banner{--r:calc(clamp(220px,24vw,320px)*.7);position:relative;overflow:hidden;display:grid;place-items:center;height:clamp(220px,24vw,320px);margin-bottom:18px;
+background:radial-gradient(ellipse at center,#5a6070,#434854 55%,#2c3039)}
+.banner h1{position:relative;max-width:min(9em,100vw - 400px);text-align:center;font:400 clamp(23px,2.6vw + 17px,58px)/1.1 Marcellus,Georgia,serif;color:#f3ead6}
+.burst{position:absolute;top:calc(50% - var(--r));left:calc(var(--r)*-1);width:calc(var(--r)*2);height:calc(var(--r)*2)}.burst+.burst{left:auto;right:calc(var(--r)*-1)}
+.burst::before,.burst::after{content:"";position:absolute;inset:0;background:url(crystals-back.svg) center/100%;animation:turn 90s linear infinite reverse}
+.burst::after{background-image:url(crystals-front.svg);animation-direction:normal}
+@keyframes turn{to{transform:rotate(1turn)}}
+@media (max-width:660px){.banner{--r:min(110px,29vw);height:240px}.banner h1{max-width:min(9em,100vw - 210px);font-size:28px}}
 .bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
 .bar #q{order:1;margin-top:6px}
 #me{flex:none;max-width:45%;height:44px;padding:0 14px;border:1px solid #ffffff80;border-radius:6px;background:none;color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -40,7 +44,7 @@ header :focus-visible{outline-color:#fff}
 #sample{background:#f7d774;color:#2b2005;padding-block:9px;font-weight:600}
 </style>
 <div id="sample" hidden><div class="wrap">These cards and prices are made up to show how the site works.</div></div>
-<header><div class="banner"><h1>Vaterite's Deck Box</h1></div>
+<header><div class="banner"><span class="burst"></span><span class="burst"></span><h1>Vaterite's Deck Box</h1></div>
 <div class="wrap">
 <div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
 <input id="q" type="search" placeholder="Search cards or sets" aria-label="Search by card or set name" autocomplete="off"></div>
