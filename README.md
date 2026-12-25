@@ -52,8 +52,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `site/playtest.js` | The table for trying out a deck |
 | `site/recommend.js` | Which cards to recommend for a deck |
 | `site/combos.js` | Finds the combos in a deck |
+| `site/games.js` | Works out the win rates |
 | `site/login-config.js` | Which Firebase project handles login |
-| `firestore.rules` | Who can read and change saved watch lists and decks |
+| `firestore.rules` | Who can read and change saved watch lists, decks and games |
 | `make_sample.py` | Writes made-up data for testing |
 | `.github/workflows/update.yml` | Runs the daily update and publishes the site |
 
@@ -120,6 +121,17 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   owner's name. Making it private or deleting it removes the copy. To take down someone
   else's public deck, delete its document from `shared` in the Firebase console. Decks
   made without signing in are saved in that browser, where anyone using it can see them.
+- **Games:** people who are signed in form a playgroup, which friends join with an invite link. Any member
+  can save a game: the date, the Commander bracket, who played which deck and who won. Members can correct
+  each other's games, but only the person who saved a game and the group's owner can delete it. Friends
+  without an account can be typed in by name.
+- **Win rates** are worked out in the browser by `site/games.js`. A draw counts as a game nobody won. A deck
+  keeps its games when it is renamed, and a deck name typed by a friend counts for the player's saved deck
+  with that name. The bracket names are from Wizards' update of December 14, 2026.
+- **Who can see games:** only the members of the playgroup, which `firestore.rules` enforces. They are stored
+  as `groups/{id}/games`. Members see each other's player name and deck names, never the email address or the
+  deck list. Removing a member also changes the invite link. **After changing `firestore.rules`, publish it in
+  the Firebase console**, because the daily update doesn't do that.
 - **Booster boxes:** the average value of the cards in a Play Booster box, for each set since
   Murders at Karlov Manor. Each card's price is multiplied by how often it is in a pack, using
   the pack contents and box sizes in MTGJSON's set files. A box topper counts towards the
