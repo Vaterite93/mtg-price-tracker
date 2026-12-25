@@ -42,7 +42,7 @@ header :focus-visible{outline-color:#fff}
 <div id="sample" hidden><div class="wrap">These cards and prices are made up to show how the site works.</div></div>
 <header><div class="banner"><h1>Vaterite's Deck Box</h1></div>
 <div class="wrap">
-<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
+<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
 <input id="q" type="search" placeholder="Search cards or sets" aria-label="Search by card or set name" autocomplete="off"></div>
 <p id="lead">Loading prices</p>
 </div></header>
@@ -113,6 +113,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 <button class="btn more" id="more" hidden>Show 100 more</button>
 </section>
 <section id="deckpage" aria-label="Decks" hidden></section>
+<section id="gamepage" aria-label="Games" hidden></section>
 <section id="boxpage" aria-label="Booster boxes" hidden></section>
 <footer>
 <p>Cardmarket shows its price trend, TCGplayer its market price and Card Kingdom its own retail price, so a gap between them is a hint, not a guaranteed profit. Shipping, VAT and card condition are not included.</p>
@@ -122,16 +123,16 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 </main>
 
 <style>
-:is(#deckpage,#boxpage){padding-block:24px 8px}:is(#deckpage,#boxpage) h2{font-size:32px;overflow-wrap:anywhere}:is(#deckpage,#boxpage) h3{font-size:18px;margin:28px 0 4px}
+:is(#deckpage,#boxpage,#gamepage){padding-block:24px 8px}:is(#deckpage,#boxpage,#gamepage) h2{font-size:32px;overflow-wrap:anywhere}:is(#deckpage,#boxpage,#gamepage) h3{font-size:18px;margin:28px 0 4px}
 .bar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;justify-content:space-between}
 .bar>div{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
-:is(#deckpage,#boxpage) label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
-:is(#deckpage,#boxpage) :is(input,select,textarea){border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;height:44px}
-#deckpage .main{background:var(--mat);border-color:var(--mat);color:#fff}
+:is(#deckpage,#boxpage,#gamepage) label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+:is(#deckpage,#boxpage,#gamepage) :is(input,select,textarea){border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;height:44px}
+#deckpage .main,#gamepage .main{background:var(--mat);border-color:var(--mat);color:#fff}
 .tabs{display:flex;gap:20px;margin-bottom:18px;border-bottom:1px solid var(--line)}
 .tabs a{padding:10px 0;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}.tabs a:hover{color:var(--ink)}
 .tabs [aria-current]{color:var(--ink);font-weight:650;border-color:var(--accent)}
-#deckpage .bad{color:var(--down);font-weight:600}
+#deckpage .bad,#gamepage .bad{color:var(--down);font-weight:600}
 .back{display:inline-block;padding-block:10px;margin-top:-10px}
 .totals{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:22px 0 16px}
 .totals div{border-top:4px solid var(--c);padding-top:8px}.totals b{display:block;font-size:28px;font-stretch:88%}
@@ -232,6 +233,22 @@ li:hover>.steps,.steps:focus-within{opacity:1}
 .tside{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
 .tcard{position:relative;width:112px;aspect-ratio:488/680;padding:0;border:0;border-radius:6px;background:#24262d;color:#fff;font-size:13px;overflow:hidden}.tside .tcard{width:78px}.tcard span{position:absolute;inset:0;padding:8px}.tcard img{position:relative;z-index:1;display:block;width:100%;height:100%}
 .tcard.tapped{rotate:90deg;margin-inline:22px}.tcard[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}.tcard i{position:absolute;z-index:2;right:4px;bottom:4px;padding:2px 7px;border-radius:5px;background:#fff;color:#1f1114;font-style:normal;font-weight:700}
+#gamepage h3{font-size:20px;margin:32px 0 4px}#gamepage form{display:grid;gap:14px;max-width:420px;margin-top:18px}#gamepage form input{width:100%}#gamepage form .btn{justify-self:start}
+.rates{margin-top:10px}.rates td,.rates th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.rates th{border-bottom:2px solid var(--ink)}
+.rates :is(td,th):first-child{text-align:left;padding-left:0;width:auto}.rates :is(td,th):nth-child(2){text-align:right}.rates td:first-child{overflow-wrap:anywhere}.rates td:first-child>:is(b,a){font-size:17px;font-weight:650}
+.rates .meter{width:var(--w);margin:6px 0 0 auto;border-radius:4px}
+.played{list-style:none;margin:10px 0 0;padding:0}.played>li{display:grid;grid-template-columns:190px 1fr auto;gap:6px 20px;padding:14px 0;border-top:1px solid var(--line)}
+.played ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;align-content:start}.played ul li{overflow-wrap:anywhere}.played .won{font-weight:700}.played .won::after{content:"Won";margin-left:10px;padding:1px 7px;border-radius:4px;background:var(--mat);color:#fff;font-size:13px}
+.played .acts{display:flex;gap:8px;align-items:start}
+#gamedlg{width:min(680px,100vw - 24px)}#gamedlg.small{width:min(520px,100vw - 24px)}#gamedlg .in{padding:28px}#gamedlg h2{font-size:28px;padding-right:48px;overflow-wrap:anywhere}#gamedlg h3{margin:24px 0 4px;font-size:18px}
+#gamedlg label{display:grid;gap:4px;font-size:14px;color:var(--soft)}#gamedlg :is(input:not([type=radio]),select){width:100%;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+#gamedlg .main{background:var(--mat);border-color:var(--mat);color:#fff}#gamedlg .bad{color:var(--down);font-weight:600}#gamedlg .bad:empty{display:none}
+#gamedlg .when{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}#gamedlg .when label{flex:1 1 170px}
+.seats{list-style:none;margin:18px 0 10px;padding:0}.seats li{display:grid;grid-template-columns:1fr 1fr 74px;gap:8px 12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}.seats li>div{display:grid;gap:8px}
+#gamedlg label.winner{display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink);font-size:16px;cursor:pointer}.seats .winner{margin-top:24px}#gamedlg input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+#gamedlg .mates{list-style:none;margin:8px 0;padding:0}.mates li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:52px;padding:4px 0;border-bottom:1px solid var(--line)}.mates li>span{flex:1 1 150px;overflow-wrap:anywhere}
+#gamedlg .named{display:flex;gap:8px;align-items:end;margin-top:12px}.named label{flex:1}.dacts .bad{flex-basis:100%;margin:0}
+@media(max-width:700px){.rates :is(td,th){padding-inline:6px}.played>li{grid-template-columns:1fr}#gamepage .cardbar>div{width:100%}#gamepage .cardbar label{flex:1}#gamepage .cardbar select{width:100%}#gamedlg .in{padding:20px 18px}.seats li{grid-template-columns:1fr 1fr}.seats .winner{margin-top:0;grid-column:1/-1}}
 #deckdlg{width:min(520px,100vw - 24px);padding:0}#deckdlg.wide{width:min(960px,100vw - 24px)}#deckdlg>:is(form,h2,.field,p,textarea,.dacts){margin-inline:28px}#deckdlg>form{margin-block:28px}#deckdlg>h2{margin-top:28px}#deckdlg>.dacts{margin-block:16px 28px}#deckdlg h2{font-size:28px;padding-right:48px;overflow-wrap:anywhere}
 #deckdlg label{display:grid;gap:4px;font-size:14px;color:var(--soft)}#deckdlg .field{margin-top:18px}
 #deckdlg :is(input:not([type=checkbox]),select){height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
@@ -287,6 +304,7 @@ summary{cursor:pointer;padding-block:12px}
 <dialog id="dlg" aria-labelledby="dname"></dialog>
 <dialog id="who" aria-labelledby="whoname"></dialog>
 <dialog id="deckdlg" aria-labelledby="dlgtitle"></dialog>
+<dialog id="gamedlg" aria-labelledby="gdtitle"></dialog>
 
 <script>{
 const $=i=>document.getElementById(i);
@@ -353,7 +371,7 @@ function restore(){
 // Start or stop following the signed-in person's watch list.
 function follow(f,user){
   const left=!!account,name=user&&(user.displayName||user.email||'My profile');
-  if(left){leaveDeck();$('deckpage').innerHTML=''}    // nothing of this account stays on screen
+  if(left){leaveDeck();dropGroups();$('deckpage').innerHTML=$('gamepage').innerHTML=''}    // nothing of this account stays on screen
   stopSync?.();stopSync=null;account=null;restoring=name||false;store.set('signed',restoring);
   if(!user){left?refreshWatch():showWatch();return Promise.resolve()}
   return new Promise(ready=>{
@@ -366,7 +384,7 @@ function follow(f,user){
         else{restoring=false;showWatch();drawDecks();ready()}    // no connection; this runs again once there is one
         return;
       }
-      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{}};
+      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{},groups:snap.data().groups??[]};
       problem='';refreshWatch();ready();
     },e=>{restoring=false;lost(e);f.signOut(f.me);ready()});
   });
@@ -441,7 +459,7 @@ function drawAccount(){
   const extra=newWatch().length,left=decksHere();
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
 <p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} and ${count(Object.keys(decks).length,'deck')} are on every device where you sign in.</p>${problem?`<p class="bad" role="alert">${problem}</p>`:''}
-${removing==='account'?`<p>Delete your account on this site, with its watch list and decks? Your public decks are removed too.</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
+${removing==='account'?`<p>Delete your account on this site, with its watch list and decks? Your public decks are removed too.${account.groups.length?' You also leave your playgroups, but the games you played stay there with your player name.':''}</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
 `${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}${left?`<button class="btn" data-move>Move ${count(left,'deck')} from this browser to your account</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
 }
 function drawPeople(){
@@ -766,12 +784,13 @@ async function saveDeck(id,deck,failed=lost){
   const p=person();
   if(p){p.decks=decks;store.set('profiles',people)}else store.set('decks',decks);
 }
+const secret=()=>[...crypto.getRandomValues(new Uint8Array(20))].map(b=>(b%36).toString(36)).join('');
 // Making a deck private removes its public copy, so the old link stops working for good.
 let shareProblem='';
 async function setPublic(id,on){
   const{name,text}=decks[id];
   shareProblem='';
-  await saveDeck(id,on?{name,text,share:[...crypto.getRandomValues(new Uint8Array(20))].map(b=>(b%36).toString(36)).join('')}:{name,text},e=>{
+  await saveDeck(id,on?{name,text,share:secret()}:{name,text},e=>{
     console.error(e);
     shareProblem=e.code==='permission-denied'?'Public decks are not set up on this site yet, so nothing was changed.':'That did not work, so nothing was changed. Check your connection and try again.';
     drawDecks();
@@ -819,10 +838,10 @@ ${foundProblem?`<p class="bad" role="alert">${foundProblem}</p>`:''}${found?.len
   else box.innerHTML=`<a class="back" href="#publicdecks">All public decks</a>${say(foundProblem||'Loading deck')}`;
 }
 function showPage(){
-  const box=/^#box/.test(place),deck=!!place&&!box;
-  $('deckpage').hidden=!deck;$('boxpage').hidden=!box;$('cardpage').hidden=$('q').hidden=!!place;
-  for(const[id,here]of[['tocards',!place],['todecks',deck],['toboxes',box]])$(id).toggleAttribute('aria-current',here);
-  if(deck)drawDecks();if(box)drawBoxes();
+  const box=/^#box/.test(place),game=onGames(),deck=!!place&&!box&&!game;
+  $('deckpage').hidden=!deck;$('gamepage').hidden=!game;$('boxpage').hidden=!box;$('cardpage').hidden=$('q').hidden=!!place;
+  for(const[id,here]of[['tocards',!place],['todecks',deck],['togames',game],['toboxes',box]])$(id).toggleAttribute('aria-current',here);
+  if(deck||game)drawDecks();if(box)drawBoxes();
 }
 const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
 // The format rules and each card's cost and colors are only loaded for the deck pages.
@@ -880,6 +899,7 @@ function dropUntouched(){
 }
 
 function drawDecks(){
+  if(onGames())return drawGames();
   if(/^#(deck|public)/.test(place)&&data&&!facts&&!factsFailed)loadFacts();
   if(/^#public/.test(place))return drawPublic();
   if(!/^#deck/.test(place))return;
@@ -1604,10 +1624,306 @@ $('boxpage').onchange=e=>{
   $(id).focus();
 };
 
+// ---- Games. Friends form a playgroup, and each game is saved in the group as groups/{id}/games/{id}.
+// The groups of the signed-in person are listed in their profile and followed once this page is opened.
+const onGames=()=>/^#(games|join)/.test(place);
+let G=null,gamesFailed=false,groups=new Map(),gameProblem='',groupBusy=false;    // G: games.js
+let gameGroup=store.get('gamegroup',''),gameShow='mine',gameBracket='',gameSort={by:'games',dir:'desc'},gamesShown=20,askGame='';
+const groupRef=(f,id,...more)=>f.doc(f.store,'groups',id,...more);
+const NOTSET='Playgroups are not set up on this site yet, so nothing was saved.';
+const failText=e=>e.code==='permission-denied'?NOTSET:'That did not work, so nothing was saved. Check your connection and try again.';
+function dropGroups(){for(const g of groups.values())g.stop();groups=new Map();if($('gamedlg').open)$('gamedlg').close()}
+function leaveGames(){gameProblem='';askGame='';gamesShown=20;if($('gamedlg').open)$('gamedlg').close()}
+function followGroups(){
+  if(!G){G=false;import('./games.js').then(m=>{G=m;drawGames()},e=>{console.error(e);gamesFailed=true;drawGames()})}
+  if(!account||groupBusy)return;
+  for(const[id,g]of groups)if(!account.groups.includes(id)){g.stop();groups.delete(id)}
+  for(const id of account.groups)if(!groups.has(id))followGroup(id);
+}
+async function followGroup(id,again){
+  const f=await fire,uid=account?.uid;
+  if(!uid||groups.has(id))return;
+  const stops=[],g={id,name:'',owner:'',invite:'',members:[],games:[],left:3,failed:false,stop(){this.gone=true;stops.forEach(s=>s())}};
+  groups.set(id,g);
+  const lostIt=e=>{if(g.gone)return;console.error(e);g.stop();g.failed=true;drawGames()};
+  try{
+    // Someone removed from a group finds no member document, and the group is taken off their list.
+    const me=await f.getDocFromServer(groupRef(f,id,'members',uid));
+    if(g.gone)return;
+    if(!me.exists())return f.updateDoc(account.ref,{groups:f.arrayRemove(id)}).catch(lostIt);
+  }catch(e){return lostIt(e)}
+  const listen=(ref,take)=>{let first=true;stops.push(f.onSnapshot(ref,s=>{take(s);if(first){first=false;g.left--}drawGames()},e=>{
+    if(g.gone)return;
+    if(again)return lostIt(e);
+    // Removed while the page is open, or the group was deleted: look once more.
+    g.stop();
+    if(groups.get(id)===g){groups.delete(id);if(account?.uid===uid)followGroup(id,true).then(drawGames)}
+  }))};
+  listen(groupRef(f,id),s=>Object.assign(g,s.data()));
+  listen(f.collection(f.store,'groups',id,'members'),s=>{g.members=s.docs.map(d=>({uid:d.id,...d.data()})).sort((a,b)=>collate(a.name,b.name))});
+  listen(f.collection(f.store,'groups',id,'games'),s=>{g.games=s.docs.map(d=>({...d.data(),id:d.id,group:id,at:d.data().at?.toMillis()??null}))});
+}
+const readyGroups=()=>[...groups.values()].filter(g=>g.left===0&&!g.failed).sort((a,b)=>collate(a.name,b.name));
+// People are shown with the name they have in the group now.
+const nameIn=(g,p)=>g.members.find(m=>m.uid&&m.uid===p.uid)?.name??p.name;
+const shownGroups=()=>{const all=readyGroups();return all.filter(g=>g.id===gameGroup).concat(all.some(g=>g.id===gameGroup)?[]:all)};
+const allGames=()=>shownGroups().flatMap(g=>g.games.map(x=>({...x,players:x.players.map(p=>({...p,name:nameIn(g,p)}))})));
+const dayText=on=>date(Date.parse(on)/864e5);
+const bracketName=n=>`Bracket ${n}, ${G.BRACKETS[n]}`;
+const joinLink=g=>`${location.href.split('#')[0]}#join-${g.id}-${g.invite}`;
+const nameField=()=>`<label>Your player name<input id="playername" maxlength="40" required autocomplete="off" placeholder="What your friends call you" value="${esc(store.get('player',''))}"></label>`;
+
+function drawGames(){
+  if(!onGames())return;
+  const box=$('gamepage'),say=t=>`<p class="empty" role="status">${t}</p>`,joinPage=place.startsWith('#join');
+  if(login!==null)followGroups();
+  if(gamesFailed||login===false)return box.innerHTML=say(gamesFailed?'The games did not load. Reload the page to try again.':'This site has no login, so games can\'t be shared.');
+  if(login===null||!G||restoring)return box.innerHTML=say(restoring?'Getting your account.':'Loading games');
+  const bad=gameProblem?`<p class="bad" role="alert">${gameProblem}</p>`:'';
+  if(!account)return box.innerHTML=`<h2>${joinPage?'You are invited to a playgroup':'Games'}</h2>
+<p>${joinPage?'Sign in to join your friends and see the games you play together.':'Save the games you play with your friends and see how often each deck wins.'}</p><button class="btn main" data-signin>Sign in</button>`;
+  if(joinPage){
+    const[,id,code]=place.split('-');
+    if(account.groups.includes(id)&&!groupBusy){gameGroup=id;store.set('gamegroup',id);location.replace('#games');return}
+    if(box.querySelector('#joinform')&&!gameProblem)return;    // don't disturb what is being typed
+    const typed=$('playername')?.value;
+    box.innerHTML=`<h2>You are invited to a playgroup</h2><p>Members save the games they play together and see how often each deck wins.</p>
+<form id="joinform" data-group="${esc(id)}" data-code="${esc(code)}">${nameField()}<p class="sub">Members see this name and the names of the decks you play. They can't see your email address or what is in your decks.</p>${bad}<button class="btn main">Join playgroup</button></form>`;
+    if(typed!=null)$('playername').value=typed;
+    return;
+  }
+  const waiting=account.groups.some(id=>{const g=groups.get(id);return!g||g.left&&!g.failed}),failedOne=[...groups.values()].some(g=>g.failed),all=readyGroups();
+  if(groupBusy&&box.querySelector('#groupform'))return;    // what was typed is needed again if it fails
+  if(waiting)return box.innerHTML=say('Loading games');
+  if(!all.length){
+    if(box.querySelector('#groupform')&&!gameProblem&&!failedOne)return;
+    const typed=['playername','groupname'].map(i=>$(i)?.value);
+    box.innerHTML=failedOne?`<h2>Games</h2><p class="bad" role="alert">Your playgroups could not be reached. Reload the page to try again.</p>`:
+`<h2>Games</h2><p>Save the games you play with your friends and see how often each deck wins. Start a playgroup, then send your friends its invite link. If a friend already has one, ask them for the link instead.</p>${groupForm(bad)}`;
+    ['playername','groupname'].forEach((i,n)=>{if(typed[n]!=null&&$(i))$(i).value=typed[n]});
+    return;
+  }
+  const active=document.activeElement,inside=box.contains(active)&&(active.id||active.dataset.key);
+  const games=allGames(),match=games.filter(g=>!gameBracket||g.bracket===+gameBracket),one=shownGroups().length===1?shownGroups()[0]:null;
+  box.innerHTML=`<div class="bar"><h2>Games</h2><div>${all.length>1?pick('gamegroup','Playgroup',[['','All my playgroups'],...all.map(g=>[g.id,g.name])],one?.id??''):''}${one?`<button class="btn" data-group="${esc(one.id)}">Players and invite link</button>`:''}<button class="btn" data-newgroup>New playgroup</button><button class="btn main" data-log>Save a game</button></div></div>
+${one?`<p class="sub">${esc(one.name)}, ${count(one.members.length,'member')}</p>`:''}${bad}${failedOne?'<p class="bad" role="alert">One of your playgroups could not be reached, so its games are missing here.</p>':''}
+${!games.length?say(one?.members.length===1?'No games yet. Send your friends the invite link, or save a game now and type their names.':'No games yet. Press Save a game after you have played.'):`
+<div class="bar cardbar"><h3>Win rates</h3><div>${pick('gameshow','Show',[['mine','My decks'],['decks','Everyone\'s decks'],['players','Players']],gameShow)}${pick('gamebracket','Bracket',[['','All brackets'],...Object.keys(G.BRACKETS).map(n=>[n,bracketName(n)]),['0','Not noted']],gameBracket)}</div></div>
+${rateTable(match)}
+<h3>${gameBracket?`Games in ${gameBracket==='0'?'no noted bracket':'bracket '+gameBracket}`:'All games'} (${match.length})</h3>
+${match.length?`<ul class="played">${G.latestFirst(match).slice(0,gamesShown).map(g=>playedRow(g,!one)).join('')}</ul>${match.length>gamesShown?'<button class="btn more" data-moregames>Show more games</button>':''}`:'<p class="sub">None yet.</p>'}`}`;
+  if(groupOpen)drawGroup();
+  if(inside)[...box.querySelectorAll('[id],[data-key]')].find(e=>(e.id||e.dataset.key)===inside)?.focus({preventScroll:true});
+}
+const groupForm=bad=>`<form id="groupform"><label>Playgroup name<input id="groupname" maxlength="60" required autocomplete="off" placeholder="Friday Commander"></label>${nameField()}<p class="sub">Members see this name and the names of the decks you play. They can't see your email address or what is in your decks.</p>${bad}<button class="btn main">Start playgroup</button></form>`;
+function rateTable(games){
+  const rows=gameShow==='players'?G.playerStats(games):G.deckStats(games,account.uid,decks).filter(r=>gameShow==='decks'||r.uid===account.uid);
+  if(!rows.length)return`<p class="sub">${gameShow==='players'?'None yet.':gameShow==='mine'?'You have no games with a deck here yet.':'No games with a deck here yet.'}</p>`;
+  const{by,dir}=gameSort,sign=dir==='asc'?1:-1;
+  rows.sort((a,b)=>sign*(by==='name'?collate(a.name,b.name):a[by]-b[by])||b.games-a.games||collate(a.name,b.name));
+  const head=(k,n)=>`<th${k===by?` aria-sort="${sign>0?'ascending':'descending'}"`:''}><button class="by" data-gameby="${k}" data-key="by ${k}">${n}</button></th>`,percent=v=>Math.round(v*100)+'%';
+  return`<table class="rates"><thead><tr>${head('name',gameShow==='players'?'Player':'Deck')}${head('games','Games')}${head('won','Won')}${head('rate','Win rate')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.deckId?`<a href="#deck-${esc(r.deckId)}">${esc(r.name)}</a>`:`<b>${esc(r.name)}</b>`}${gameShow==='decks'?`<span class="sub">${esc(r.player)}</span>`:''}</td><td>${r.games}</td><td>${r.won}</td><td><b>${percent(r.rate)}</b><span class="sub">even is ${percent(r.even)}</span><span class="meter" style="--w:${Math.round(r.rate*100)}%"></span></td></tr>`).join('')}</tbody></table>
+<p class="sub">Even is how often you would win if every player had the same chance, such as 25% with four players. A win rate says little until a deck has played many games.</p>`;
+}
+function playedRow(g,named){
+  const mayDrop=g.by===account.uid||groups.get(g.group).owner===account.uid;
+  return`<li><div><b>${dayText(g.on)}</b><span class="sub">${g.bracket?bracketName(g.bracket):'Bracket not noted'}</span>${named?`<span class="sub">${esc(groups.get(g.group).name)}</span>`:''}${g.won<0?'<span class="sub">Draw</span>':''}</div>
+<ul>${g.players.map((p,i)=>`<li><span class="${i===g.won?'won':''}">${esc(p.name)}${p.deck?` with ${esc(p.uid===account.uid&&decks[p.deckId]?.name||p.deck)}`:''}</span></li>`).join('')}</ul>
+<div class="acts">${askGame===g.id?`<button class="btn main" data-dropgame="${esc(g.id)}" data-in="${esc(g.group)}">Delete game</button><button class="btn" data-keepgame data-key="keep">Keep it</button>`:
+`<button class="btn" data-fixgame="${esc(g.id)}" data-in="${esc(g.group)}" aria-label="Edit the game from ${dayText(g.on)}">Edit</button>${mayDrop?`<button class="btn" data-askgame="${esc(g.id)}" aria-label="Delete the game from ${dayText(g.on)}">Delete</button>`:''}`}</div></li>`;
+}
+
+// ---- The window for saving a game. `form` holds what has been filled in.
+let form=null,groupOpen='',groupAsk='',groupSay='';
+const OTHER='\n';    // the choice to type a name, which no real name can be
+function openGames(html,small){
+  const box=$('gamedlg');
+  box.className=small?'small':'';
+  box.innerHTML=`<button class="close" type="button" aria-label="Close">×</button><div class="in">${html}</div>`;
+  if(!box.open)box.showModal();
+}
+$('gamedlg').addEventListener('close',()=>{form=null;groupOpen=groupAsk=groupSay='';$('gamedlg').innerHTML=''});
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const seat=(who='',name='',deck='')=>({who,name,deck,typing:false});    // who: "u" and a user id, "g" and a guest's name, or OTHER
+function startForm(group,game){
+  const g=groups.get(group),last=G.latestFirst(g.games)[0],as=p=>p.uid?'u'+p.uid:'g'+p.name;
+  form={group,game,on:game?.on??today(),bracket:game?.bracket??last?.bracket??0,won:game?.won??null,
+    seats:game?game.players.map(p=>seat(as(p),'',p.uid===account.uid&&decks[p.deckId]?.name||p.deck)):
+      last?last.players.map(p=>seat(as(p))):[account.uid,...g.members.map(m=>m.uid).filter(u=>u!==account.uid)].slice(0,4).map(u=>seat('u'+u))};
+  if(!game)while(form.seats.length<4&&!last)form.seats.push(seat());
+}
+const guestsOf=g=>[...new Map(G.latestFirst(g.games).flatMap(x=>x.players).filter(p=>!p.uid).reverse().map(p=>[G.fold(p.name),p.name])).values()].sort(collate);
+function decksFor(g,s){
+  const mine=s.who==='u'+account.uid,key=s.who[0]==='u'?s.who.slice(1):`${g.id} ${G.fold(s.who.slice(1))}`;
+  const used=G.decksOf(g.games.map(x=>mine?{...x,players:x.players.map(p=>({...p,deck:p.uid===account.uid&&decks[p.deckId]?.name||p.deck}))}:x),key);
+  const list=mine?[...Object.values(decks).map(d=>d.name).sort(collate),...used]:used;
+  return[...new Map([...list].reverse().map(n=>[G.fold(n),n])).values()].reverse();
+}
+function drawForm(){
+  const g=groups.get(form.group),guests=guestsOf(g),all=readyGroups(),active=document.activeElement?.id;
+  const options=(list,now)=>list.map(([v,n])=>`<option value="${esc(v)}"${v===now?' selected':''}>${esc(n)}</option>`).join('');
+  const people=[['','Choose a player'],...g.members.map(m=>['u'+m.uid,m.name+(m.uid===account.uid?' (you)':'')]),...guests.map(n=>['g'+n,n+' (guest)'])];
+  for(const s of form.seats)if(s.who&&s.who!==OTHER&&!people.some(([v])=>v===s.who))people.push([s.who,form.game?.players.find(p=>'u'+p.uid===s.who)?.name??(s.who[0]==='g'?s.who.slice(1)+' (guest)':'Former member')]);
+  people.push([OTHER,'Someone else']);
+  openGames(`<form id="gameform"><h2 id="gdtitle">${form.game?'Edit game':'Save a game'}</h2>
+<div class="when">${all.length>1&&!form.game?pick('gfgroup','Playgroup',all.map(g=>[g.id,g.name]),form.group):''}<label>Date<input id="gfdate" type="date" required value="${esc(form.on)}"></label>${pick('gfbracket','Bracket',[['0','Not noted'],...Object.keys(G.BRACKETS).map(n=>[n,bracketName(n)])],String(form.bracket))}</div>
+<ol class="seats">${form.seats.map((s,i)=>{
+    const list=s.who&&s.who!==OTHER?decksFor(g,s):[],known=list.find(n=>G.fold(n)===G.fold(s.deck)),type=s.typing||!list.length||s.deck&&!known;
+    return`<li><div><label>Player ${i+1}<select id="gfwho${i}">${options(people,s.who)}</select></label>${s.who===OTHER?`<label>Name<input id="gfname${i}" maxlength="40" autocomplete="off" value="${esc(s.name)}"></label>`:''}</div>
+<div>${list.length?`<label>Deck<select id="gfdeck${i}">${options([['','Not noted'],...list.map(n=>[n,n]),[OTHER,'Another deck']],type?OTHER:known??'')}</select></label>`:''}${type?`<label>${list.length?'Name of the deck':'Deck'}<input id="gftyped${i}" maxlength="60" autocomplete="off" placeholder="Such as its commander" value="${esc(s.deck)}"></label>`:''}</div>
+<label class="winner"><input type="radio" name="gfwon" id="gfwon${i}" value="${i}"${form.won===i?' checked':''}>Won</label></li>`}).join('')}</ol>
+<label class="winner"><input type="radio" name="gfwon" id="gfdraw" value="-1"${form.won===-1?' checked':''}>It was a draw</label>
+<p class="sub">Leave a player out by not choosing anyone. Friends who are not members can be typed in, but the game only shows up for members.</p>
+<div class="dacts"><p class="bad" id="gfsay" role="alert"></p><button class="btn main">Save game</button>${form.seats.length<8?'<button class="btn" type="button" id="gfmore" data-moreseats>Add player</button>':''}</div></form>`);
+  if(active)$(active)?.focus({preventScroll:true});
+}
+function readForm(){
+  form.on=$('gfdate').value;form.bracket=+$('gfbracket').value;
+  const won=$('gamedlg').querySelector('[name=gfwon]:checked');form.won=won?+won.value:null;
+  form.seats.forEach((s,i)=>{if($('gfname'+i))s.name=$('gfname'+i).value;if($('gftyped'+i))s.deck=$('gftyped'+i).value});
+}
+async function saveForm(){
+  readForm();
+  const say=t=>{$('gfsay').textContent=t},g=groups.get(form.group),tidy=s=>s.replace(/\s+/g,' ').trim(),players=[];let won=-1;
+  if(!g||g.failed)return say('This playgroup can\'t be reached any more.');
+  for(const[i,s]of form.seats.entries()){
+    const typed=tidy(s.name),deck=tidy(s.deck);
+    if(!s.who&&!deck&&form.won!==i)continue;
+    if(!s.who||s.who===OTHER&&!typed)return say(`Choose who player ${i+1} was.`);
+    const uid=s.who[0]==='u'?s.who.slice(1):'',old=form.game?.players.find(p=>p.uid===uid&&uid);
+    const name=uid?g.members.find(m=>m.uid===uid)?.name??old?.name??'Former member':s.who===OTHER?typed:s.who.slice(1);
+    // Someone else's saved deck stays linked as long as its name is not changed.
+    const deckId=!deck?'':uid===account.uid?Object.keys(decks).find(k=>decks[k].name===deck)??Object.keys(decks).find(k=>G.fold(decks[k].name)===G.fold(deck))??(old?.deck===deck?old.deckId:''):old&&old.deck===deck?old.deckId:'';
+    const same=players.find(p=>uid?p.uid===uid:!p.uid&&G.fold(p.name)===G.fold(name));
+    if(same)return say(`${name} is there twice.`);
+    if(form.won===i)won=players.length;
+    players.push({uid,name,deck,deckId});
+  }
+  if(players.length<2)return say('Choose at least two players.');
+  if(form.won===null)return say('Choose who won, or that it was a draw.');
+  if(!form.on)return say('Choose the date.');
+  const f=await fire,{game,group}=form,what={on:form.on,bracket:form.bracket,won,players};
+  $('gamedlg').close();gameProblem='';
+  if(gameGroup&&gameGroup!==group){gameGroup=group;store.set('gamegroup',group)}
+  (game?f.updateDoc(groupRef(f,group,'games',game.id),what):f.setDoc(groupRef(f,group,'games',secret()),{...what,by:account.uid,at:f.serverTimestamp()}))
+    .catch(e=>{console.error(e);gameProblem='The last game could not be saved. Check your connection and try again.';drawGames()});
+  drawGames();
+}
+
+// ---- The window with a playgroup's members and invite link.
+function drawGroup(){
+  const g=groups.get(groupOpen);if(!g||g.failed||g.gone)return $('gamedlg').close();
+  const own=g.owner===account.uid,me=g.members.find(m=>m.uid===account.uid),alone=g.members.length===1,active=document.activeElement?.id;
+  const typed=['ggname','ggplayer'].map(i=>$(i)?.value);
+  openGames(`<h2 id="gdtitle">${esc(g.name)}</h2>
+<h3>Invite link</h3><p class="sub">Send it to friends you play with. Anyone who has it can join and see the games.</p><div class="dacts"><button class="btn main" data-copyinvite>Copy invite link</button>${own?'<button class="btn" data-newinvite>Make a new link</button>':''}</div>
+<h3>${count(g.members.length,'member')}</h3><ul class="mates">${g.members.map(m=>groupAsk===m.uid?`<li><span>Remove ${esc(m.name)}? Their games stay, and the invite link changes.</span><button class="btn main" data-kick="${esc(m.uid)}">Remove</button><button class="btn" data-keepmate>Keep</button></li>`:
+`<li><span>${esc(m.name)}${m.uid===account.uid?' (you)':''}${m.uid===g.owner?'<span class="sub">Owner, can remove members</span>':''}</span>${own&&m.uid!==account.uid?`<button class="btn" data-askmate="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}">Remove</button>`:''}</li>`).join('')}</ul>
+<form class="named" id="playerform"><label>Your player name<input id="ggplayer" maxlength="40" required autocomplete="off" value="${esc(me?.name)}"></label><button class="btn">Save</button></form>
+${own?`<form class="named" id="renameform"><label>Playgroup name<input id="ggname" maxlength="60" required autocomplete="off" value="${esc(g.name)}"></label><button class="btn">Save</button></form>`:''}
+<div class="dacts" style="margin-top:22px"><p class="bad" id="ggsay" role="alert">${groupSay}</p>${groupAsk==='leave'?`<p>${alone?`Delete this playgroup and its ${count(g.games.length,'game')}? This can't be undone.`:'Leave this playgroup? The games you played stay there with your player name.'}</p><button class="btn main" data-leave>${alone?'Delete':'Leave'}</button><button class="btn" data-keepmate>Keep</button>`:`<button class="btn" data-askleave>${alone?'Delete playgroup':'Leave playgroup'}</button>`}</div>`,true);
+  ['ggname','ggplayer'].forEach((i,n)=>{if(active===i&&$(i)){$(i).value=typed[n];$(i).focus()}});
+}
+const sayGroup=e=>{console.error(e);groupSay='That did not work. Check your connection and try again.';if(groupOpen)drawGroup()};
+async function enterGroup(id,name,start){
+  const f=await fire,{uid,ref}=account,all=f.writeBatch(f.store),code=start?secret():place.split('-')[2];
+  groupBusy=true;gameProblem='';    // the group can't be read until the server has saved it
+  store.set('player',name);
+  try{
+    if(start)all.set(groupRef(f,id),{name:start,owner:uid,invite:code});
+    all.set(groupRef(f,id,'members',uid),{name,code,at:f.serverTimestamp()});
+    all.update(ref,{groups:f.arrayUnion(id)});
+    await all.commit();
+    gameGroup=id;store.set('gamegroup',id);
+    if($('gamedlg').open)$('gamedlg').close();
+  }catch(e){
+    console.error(e);
+    if(account)account.groups=account.groups.filter(g=>g!==id);    // it was listed while the server decided
+    gameProblem=!start&&e.code==='permission-denied'?'This invite link no longer works. Ask your friend for a new one.':failText(e);
+  }
+  groupBusy=false;
+  if(start&&gameProblem&&$('gamedlg').open)openNewGroup();
+  drawGames();
+}
+const openNewGroup=()=>{const name=$('gamedlg').querySelector('#groupname')?.value;openGames(`<h2 id="gdtitle">New playgroup</h2>${groupForm(gameProblem?`<p class="bad" role="alert">${gameProblem}</p>`:'')}`,true);if(name)$('gamedlg').querySelector('#groupname').value=name};
+// The last member to leave deletes the group with its games. An owner who leaves hands it to the member who joined first.
+async function leaveGroup(id){
+  const f=await fire,{uid,ref}=account,me=await f.getDocFromServer(groupRef(f,id,'members',uid));
+  groups.get(id)?.stop();
+  const all=f.writeBatch(f.store);
+  if(me.exists()){
+    const[group,mates]=await Promise.all([f.getDocFromServer(groupRef(f,id)),f.getDocsFromServer(f.collection(f.store,'groups',id,'members'))]);
+    const others=mates.docs.filter(d=>d.id!==uid).sort((a,b)=>a.data().at.toMillis()-b.data().at.toMillis());
+    if(!others.length){
+      const games=(await f.getDocsFromServer(f.collection(f.store,'groups',id,'games'))).docs;
+      while(games.length){const some=f.writeBatch(f.store);games.splice(0,400).forEach(d=>some.delete(d.ref));await some.commit()}
+      all.delete(group.ref);
+    }else if(group.data().owner===uid)all.update(group.ref,{owner:others[0].id});
+    all.delete(me.ref);
+  }
+  all.update(ref,{groups:f.arrayRemove(id)});
+  await all.commit();
+}
+async function groupAction(act){
+  const f=await fire,g=groups.get(groupOpen),all=f.writeBatch(f.store);
+  act(f,g,all);groupAsk=groupSay='';
+  all.commit().catch(sayGroup);
+  drawGroup();
+}
+
+$('gamepage').onclick=$('gamedlg').onclick=e=>{
+  const b=e.target.closest('button'),dialog=$('gamedlg');
+  if(e.target===dialog&&!form||b?.matches('.close'))return dialog.close();
+  if(!b)return;
+  const d=b.dataset;
+  if('signin' in d)$('me').click();
+  else if('log' in d){startForm(shownGroups()[0].id);drawForm()}
+  else if(d.fixgame){startForm(d.in,groups.get(d.in).games.find(g=>g.id===d.fixgame));drawForm()}
+  else if('moreseats' in d){readForm();form.seats.push(seat());drawForm();$('gfwho'+(form.seats.length-1)).focus()}
+  else if(d.askgame){askGame=d.askgame;drawGames();$('gamepage').querySelector('[data-keepgame]').focus()}
+  else if('keepgame' in d){askGame='';drawGames()}
+  else if(d.dropgame){askGame='';fire.then(f=>f.deleteDoc(groupRef(f,d.in,'games',d.dropgame))).catch(e=>{console.error(e);gameProblem='The game could not be deleted. Try again in a moment.';drawGames()});drawGames()}
+  else if('moregames' in d){gamesShown+=30;drawGames()}
+  else if(d.gameby){const first=firstDir(d.gameby),same=gameSort.by===d.gameby;gameSort={by:d.gameby,dir:same?(gameSort.dir==='asc'?'desc':'asc'):first};drawGames()}
+  else if('newgroup' in d){gameProblem='';openNewGroup()}
+  else if(d.group){groupOpen=d.group;groupAsk='';drawGroup()}
+  else if('copyinvite' in d)navigator.clipboard.writeText(joinLink(groups.get(groupOpen))).then(()=>{b.textContent='Link copied'},()=>{b.textContent='Could not copy'});
+  else if('newinvite' in d)groupAction((f,g,all)=>all.update(groupRef(f,g.id),{invite:secret()})).then(()=>{groupSay='The old link no longer works. Copy the new one.';drawGroup()})
+  else if(d.askmate){groupAsk=d.askmate;drawGroup()}
+  else if('askleave' in d){groupAsk='leave';drawGroup()}
+  else if('keepmate' in d){groupAsk='';drawGroup()}
+  else if(d.kick)groupAction((f,g,all)=>{all.delete(groupRef(f,g.id,'members',d.kick));all.update(groupRef(f,g.id),{invite:secret()})});
+  else if('leave' in d){b.disabled=true;leaveGroup(groupOpen).then(()=>{if(dialog.open)dialog.close()},e=>{groups.get(groupOpen)?.stop();groups.delete(groupOpen);sayGroup(e);drawGames()})}
+};
+$('gamepage').onsubmit=$('gamedlg').onsubmit=e=>{
+  e.preventDefault();
+  const id=e.target.id,own=i=>e.target.querySelector('#'+i)?.value.replace(/\s+/g,' ').trim(),wait=e.target.querySelector('.main');
+  if(id==='gameform')return saveForm();
+  if(id==='playerform'){const name=own('ggplayer');if(name){store.set('player',name);groupAction((f,g,all)=>all.update(groupRef(f,g.id,'members',account.uid),{name}))}return}
+  if(id==='renameform'){const name=own('ggname');if(name)groupAction((f,g,all)=>all.update(groupRef(f,g.id),{name}));return}
+  const name=own('playername'),group=own('groupname');
+  if(!name||id==='groupform'&&!group)return;
+  wait.disabled=true;
+  id==='joinform'?enterGroup(e.target.dataset.group,name):enterGroup(secret(),name,group);
+};
+$('gamepage').onchange=$('gamedlg').onchange=e=>{
+  const{id,value}=e.target,[,part,n]=id.match(/^gf(who|deck)(\d)$/)??[];
+  if(id==='gamegroup'){gameGroup=value;store.set('gamegroup',value);drawGames()}
+  if(id==='gameshow'){gameShow=value;drawGames()}
+  if(id==='gamebracket'){gameBracket=value;gamesShown=20;drawGames()}
+  if(id==='gfgroup'){readForm();const{on,bracket,won}=form;startForm(value);Object.assign(form,{on,bracket});if(won===-1)form.won=won;drawForm()}
+  if(!part)return;
+  readForm();const s=form.seats[n];
+  if(part==='who')Object.assign(s,{who:value,name:'',deck:'',typing:false});
+  else Object.assign(s,{deck:value===OTHER?'':value,typing:value===OTHER});
+  drawForm();
+  if(value===OTHER)$((part==='who'?'gfname':'gftyped')+n).focus();
+};
+
 const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
   if($('dlg').open)$('dlg').close();
-  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+))$/.test(location.hash)?location.hash:'';
-  if(to!==place){place=to;boxShown=100;leaveDeck();resetFinder();found=null;foundProblem='';scrollTo(0,0);dropUntouched()}
+  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|join-\w+-\w+)$/.test(location.hash)?location.hash:'';
+  if(to!==place){place=to;boxShown=100;leaveDeck();leaveGames();resetFinder();found=null;foundProblem='';scrollTo(0,0);dropUntouched()}
   showPage();openPending();
 };
 
@@ -1662,6 +1978,7 @@ async function signIn(){
 async function erase(){
   const f=await fire,user=f.me.currentUser,ref=account.ref,shared=account.decks;
   try{
+    for(const id of account.groups)await leaveGroup(id);
     stopSync?.();stopSync=null;
     const all=f.writeBatch(f.store);
     for(const{share}of Object.values(shared))if(share)all.delete(f.doc(f.store,'shared',share));
