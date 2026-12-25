@@ -105,6 +105,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   them. The format is the line `// Format: Commander`, and each line of the description starts with
   `//>`. Everything is in the one text, so public decks include it and `firestore.rules` does not need
   to change.
+- **Card text:** the window of a card shows its Oracle text, the current official wording, for every face of the
+  card. `build.py` takes it from MTGJSON and saves it beside the card's price history, in `data/h`.
 - **Formats, statistics and playtest:** `build.py` writes `decks.json` with each card's cost, colors,
   legality and Game Changer status from MTGJSON. The rules for deck size, copies and commanders are
   in `site/deck-rules.js`. The playtest table is `site/playtest.js` and knows no card rules.
