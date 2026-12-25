@@ -50,6 +50,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `site/index.html` | The website |
 | `site/deck-rules.js` | What each format allows, and the deck statistics |
 | `site/playtest.js` | The table for trying out a deck |
+| `site/recommend.js` | Which cards to recommend for a deck |
+| `site/combos.js` | Finds the combos in a deck |
 | `site/login-config.js` | Which Firebase project handles login |
 | `firestore.rules` | Who can read and change saved watch lists and decks |
 | `make_sample.py` | Writes made-up data for testing |
@@ -102,6 +104,16 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 - **Formats, statistics and playtest:** `build.py` writes `decks.json` with each card's cost, colors,
   legality and Game Changer status from MTGJSON. The rules for deck size, copies and commanders are
   in `site/deck-rules.js`. The playtest table is `site/playtest.js` and knows no card rules.
+- **Recommendations:** `build.py` marks what each card does (ramp, tokens, +1/+1 counters and so on)
+  by searching its rules text, in `DOES`. `site/recommend.js` finds what stands out in the deck and picks
+  legal cards that share it, the most played in Commander first (MTGJSON's `edhrecRank`). It is a rule
+  of thumb: a card with unusual wording can be missed.
+- **Banned cards, Game Changers and combos** are named at the top of each deck, and when a new card brings
+  one in. Banned cards and Game Changers come from MTGJSON. Combos come from
+  [Commander Spellbook](https://commanderspellbook.com)'s daily file, as their
+  [API guide](https://github.com/SpaceCowMedia/commander-spellbook-backend/blob/master/docs/api.md)
+  asks, and must keep the credit and links to them. Only infinite and game-winning combos are kept, in
+  `combos.json`. If the file can't be downloaded, the combos from the last build stay.
 - **Who can see a deck:** decks in an account are private unless their owner makes them
   public, which `firestore.rules` enforces. A public deck has a copy in the `shared`
   collection that anyone can view, on the Public decks page or by its link, without the
