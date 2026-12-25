@@ -59,6 +59,9 @@ header :focus-visible{outline-color:#fff}
 .filters fieldset{border:0;margin:0;padding:0}.filters legend{padding:0;margin-bottom:4px;font-size:14px;color:var(--soft)}
 .ticks{display:flex;flex-wrap:wrap;column-gap:18px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px}
 .filters .ticks label{display:flex;align-items:center;gap:8px;min-height:42px;font-size:16px;color:var(--ink);cursor:pointer}
+.pickshops{border:0;margin:0;padding:0}.pickshops legend{padding:0;margin-bottom:4px;font-size:14px;color:var(--soft)}
+:is(#deckpage,#budgetpage) .pickshops .ticks label{display:flex;flex:none;align-items:center;gap:8px;min-height:42px;font-size:16px;color:var(--ink);cursor:pointer}
+#deckpage .pickshops input,#budgetpage .pickshops input{width:18px;height:18px;margin:0;padding:0}
 .ticks input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:inherit}.ticks label:has(:disabled){cursor:not-allowed}
 .btn[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}
 #count{margin:0 0 8px;color:var(--soft);font-size:15px}
@@ -94,7 +97,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
  #list td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;color:var(--soft)}
 }
 @media(max-width:700px){
- .filters>label{flex:1 1 40%}.filters fieldset{flex:1 1 100%}.filters select,#min{width:100%;max-width:none}
+ .filters>label{flex:1 1 40%}.filters fieldset,.pickshops{flex:1 1 100%}.filters select,#min{width:100%;max-width:none}
 }
 </style>
 <main class="wrap">
@@ -145,7 +148,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 .decks{list-style:none;margin:20px 0 0;padding:0}
 .decks li{border-top:1px solid var(--line)}
 .decks a{display:flex;gap:16px;justify-content:space-between;align-items:center;padding:14px 4px;color:var(--ink);text-decoration:none}
-.decks a:hover{background:var(--hover)}.decks b{font-size:18px;overflow-wrap:anywhere}.decks .worth{flex:none;text-align:right}
+.decks a:hover{background:var(--hover)}.decks b{font-size:18px;overflow-wrap:anywhere}.decks .worth{flex:none;max-width:45%;text-align:right}
 .deck td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right;white-space:nowrap;vertical-align:top}
 .deck :is(td,th):first-child{text-align:left;white-space:normal;padding-left:0;width:44%}
 .deck :is(td,th):nth-child(2){text-align:right}
@@ -345,7 +348,7 @@ const VER={x:'Extended art',s:'Showcase',b:'Borderless',a:'Full art',t:'Textless
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('mtg-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('mtg-'+k,JSON.stringify(v))}catch{}}};
 let data,cards=[],shown=100,hits=[],watch=new Set(),decks={},onlyWatched=false,cur='USD',on=SHOPS.map(()=>true);    // on: which shops are ticked
 const conv=(p,from)=>p==null?null:p/data.rates[from]*data.rates[cur];
-const money=v=>v==null?'–':new Intl.NumberFormat(cur==='USD'?'en-US':'da-DK',{style:'currency',currency:cur}).format(v);
+const money=v=>v==null||v===Infinity?'–':new Intl.NumberFormat(cur==='USD'?'en-US':'da-DK',{style:'currency',currency:cur}).format(v);
 const pct=v=>v==null?'<span class="none">–</span>':Math.abs(v)<.05?'0.0%':`<span class="${v>0?'up':'down'}">${v>0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`;
 // A card that moved this many percent in 7 days is spiking. Otherwise it is trending if it did so in
 // 30 days, and trending slowly if it did so in 90.
@@ -535,18 +538,37 @@ ${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li>
 function price(){
   for(const c of cards){
     c.v=c.raw.map((p,i)=>conv(p,SHOPS[i][2]));
-    c.lo=Math.min(...c.v.filter(x=>x!=null));    // at any shop, for the decks
+    c.any=Math.min(...c.v.filter(x=>x!=null));    // the lowest price at any shop, ticked or not
   }
   compare();
 }
-// Everything in the card list that depends on which shops are ticked.
+// Everything that depends on which shops are ticked. c.lo is the lowest price there, or Infinity.
 function compare(){
   far={};
   for(const c of cards){
     const v=c.v.filter((x,i)=>x!=null&&on[i]);
-    c.hi=Math.max(...v);c.low=Math.min(...v);c.gap=v.length>1?(c.hi/c.low-1)*100:null;
+    c.hi=Math.max(...v);c.lo=Math.min(...v);c.gap=v.length>1?(c.hi/c.lo-1)*100:null;
     c.d7=average(c.c7);c.d30=average(c.c30);c.d90=average(c.c90);c.trend=trend(c);
   }
+}
+// The cheaper of two printings. One without a price at the ticked shops comes after all others.
+const cheaper=(a,b)=>b.lo<a.lo||b.lo===a.lo&&b.any<a.any?b:a;
+const byPrice=(a,b)=>a===b?0:cheaper(a,b)===a?-1:1;
+// Which shops a lowest price comes from. every: how to say it when all are ticked.
+function fromShops(every='at the cheapest shops'){
+  const names=SHOPS.filter((_,i)=>on[i]).map(([,n])=>n);
+  return names.length===SHOPS.length?every:names.length===1?'at '+names[0]:'cheapest from '+and(names);
+}
+const noPrice=()=>on.every(Boolean)?'No price yet':'No price '+fromShops().replace('cheapest from','at').replace(' and ',' or ');
+// The same tick boxes as above the card list, for the other pages with a lowest price.
+function shopPick(){
+  const several=on.filter(Boolean).length>1;
+  return`<fieldset class="pickshops"><legend>Shops</legend><div class="ticks">${SHOPS.map(([k,n],i)=>`<label${on[i]&&!several?' title="At least one shop has to be ticked"':''}><input type="checkbox" data-shop="${k}" data-key="shop ${k}"${on[i]?' checked':''}${on[i]&&!several?' disabled':''}>${n}</label>`).join('')}</div></fieldset>`;
+}
+function useShops(now){
+  on=now;showShops();
+  if(!data)return;
+  save();compare();pairs=nameList=null;swapSay='';redo();drawDecks();drawFound();drawBudget();
 }
 function showShops(){
   const several=on.filter(Boolean).length>1,keys=SHOPS.map(([k])=>k);
@@ -572,7 +594,7 @@ function list(){
   $('count').textContent=`${hits.length.toLocaleString('en-US')} ${onlyWatched?'watched ':''}${hits.length===1?'card':'cards'}${span>30&&!old?'. '+olderNote:old&&!old.some(x=>x!=null)?`. There are no prices from ${SPAN[span]} ago yet. ${on[1]?'The oldest are from February 2024.':'From before June 2026 there are only TCGplayer prices.'}`:''}`;
   $('list').innerHTML=hits.slice(0,shown).map(c=>`<tr><td><button class="star" data-star="${esc(c.id)}" aria-pressed="${watch.has(c.id)}" aria-label="Watch ${esc(c.name)}">${watch.has(c.id)?'★':'☆'}</button></td>
 <td><button class="open" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(c.setName)} #${esc(c.num)}${[...(RAR[c.rar]?[RAR[c.rar]]:[]),...verNames(c),...(c.fin==='n'||c.ver.includes('l')?[]:[FIN[c.fin]])].map(n=>', '+n.toLowerCase()).join('')}</span></td>
-${c.v.map((v,i)=>on[i]?`<td data-l="${SHOPS[i][1]}" class="${v==null?'none':c.gap!=null&&v===c.low?'low':''}">${money(v)}</td>`:'').join('')}
+${c.v.map((v,i)=>on[i]?`<td data-l="${SHOPS[i][1]}" class="${v==null?'none':c.gap!=null&&v===c.lo?'low':''}">${money(v)}</td>`:'').join('')}
 ${on.filter(Boolean).length>1?`<td data-l="Gap">${c.gap==null?'<span class="none">–</span>':c.gap.toFixed(0)+'%'}</td>`:''}<td data-l="${SPAN[span]}">${pct(chg(c))}</td><td data-l="Trend">${trendText(c.trend)}</td></tr>`).join('')
   ||`<tr><td colspan="8" class="empty">${onlyWatched&&!watch.size?'Your watch list is empty. Press the star beside a card to add it.':`No cards match. Try a lower minimum price${on.every(Boolean)?'':', tick more shops'} or clear the search.`}</td></tr>`;
   $('more').hidden=hits.length<=shown;
@@ -598,8 +620,8 @@ async function getHistory(name){
 }
 
 let chart=null,range=90;
-// Decks compare all the shops, so a card opened from one does too.
-const inCard=i=>on[i]||!!place;
+// The booster boxes have their own choice of shop, so a card opened from one shows them all.
+const inCard=i=>on[i]||/^#box/.test(place);
 async function open(id){
   const c=cards.find(x=>x.id===id),dlg=$('dlg');
   if(!c){if(dlg.open)dlg.close();return}
@@ -679,8 +701,8 @@ function indexNames(){
   // A price that only one shop has can be a mistake, such as 0.02 for a Tundra. Same limit as LONE_PRICE in build.py.
   const shops=c=>c.raw.filter(p=>p!=null).length;
   for(const all of names.values()){
-    const sure=Math.min(...all.filter(c=>!c.replica&&shops(c)>1).map(c=>c.lo));
-    if(sure<Infinity)for(const c of all)if(shops(c)===1&&c.lo<sure/10)c.replica=true;
+    const sure=Math.min(...all.filter(c=>!c.replica&&shops(c)>1).map(c=>c.any));
+    if(sure<Infinity)for(const c of all)if(shops(c)===1&&c.any<sure/10)c.replica=true;
   }
 }
 const HEADING=/^(commanders?|companions?|deck|main ?(?:deck|board)?|side ?board|maybe ?board|considering|tokens?|about|creatures?|lands?|instants?|sorcer(?:y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|spells?|others?)$/;
@@ -723,6 +745,8 @@ function printings({name,fin,set,num}){
   const[found,ok]=finish(same.length?same:inSet.length?inSet:real);
   return{found,ok:ok&&same.length>0};
 }
+// What a line of a deck costs, or null when no ticked shop has the card.
+const rowCost=r=>r.card.lo<Infinity?r.card.lo*r.qty:null;
 function readDeck(text){
   if(!names)indexNames();
   const rows=[],bad=[],ends={};let part='Main deck',about=false;    // ends: the last line of each part
@@ -745,13 +769,13 @@ function readDeck(text){
     if(!where)continue;
     if(!found.length){if(/^\d/.test(line)||!/(:|\(\d+\))$/.test(line))bad.push({at,line});continue}
     const cheapest=i=>found.reduce((a,c)=>c.v[i]!=null&&(!a||c.v[i]<a.v[i])?c:a,null);
-    const prices=SHOPS.map((_,i)=>cheapest(i)),card=found.reduce((a,c)=>c.lo<a.lo?c:a);
+    const prices=SHOPS.map((_,i)=>cheapest(i)),card=found.reduce(cheaper);
     // The cheapest version may have another name printed on it, so show the cheapest with the real one.
-    const face=want.set&&ok?card:found.reduce((a,c)=>!c.ver.includes('n')&&(!a||c.lo<a.lo)?c:a,null)??card;
+    const face=want.set&&ok?card:found.filter(c=>!c.ver.includes('n')).sort(byPrice)[0]??card;
     rows.push({line:at,face,tags,name:card.name,types:card.types,info:facts?.get(card.name),qty:want.qty,part:where,card,at:prices,ok,any:!want.set||!ok});
   }
   const sum=f=>rows.reduce((t,r)=>r.part==='Maybeboard'?t:t+r.qty*f(r),0);
-  return{rows,bad,ends,n:sum(()=>1),best:sum(r=>r.card.lo),
+  return{rows,bad,ends,n:sum(()=>1),best:sum(r=>r.card.lo<Infinity?r.card.lo:0),unpriced:sum(r=>rowCost(r)==null?1:0),    // unpriced: cards that no ticked shop has
     shops:SHOPS.map((_,i)=>({total:sum(r=>r.at[i]?.v[i]??0),missing:sum(r=>r.at[i]?0:1)}))};
 }
 // The deck builder changes one line of the list at a time and leaves the rest as the person wrote it.
@@ -894,7 +918,7 @@ function drawPublic(){
   const say=t=>`<p class="empty" role="status">${t}</p>`;
   if(!data||!login){box.innerHTML=say(failed?'The prices did not load. Reload the page to try again.':data&&login===false?'This site has no public decks.':'Loading prices');return}
   if(!found&&!foundProblem)findPublic();
-  if(list)box.innerHTML=`${deckTabs(false)}<div class="bar"><h2>Public decks</h2><div>${found?.length?currencyPick():''}</div></div>
+  if(list)box.innerHTML=`${deckTabs(false)}<div class="bar"><h2>Public decks</h2><div>${found?.length?shopPick()+currencyPick():''}</div></div>
 <p class="sub">Decks that people have chosen to show to everyone, latest first.</p>
 ${foundProblem?`<p class="bad" role="alert">${foundProblem}</p>`:''}${found?.length?deckRows(found.map(d=>[d.id,d]),'public')+(foundMore?`<button class="btn more" data-more>Show more decks</button>`:''):foundProblem?'':say(found?'No one has made a deck public yet.':'Loading public decks')}`;
   else if(found)drawDeck(found,false);
@@ -976,16 +1000,16 @@ function drawDecks(){
     account?'<p class="sub">Only you can see your decks, except the ones you make public.</p>':
     `<p class="sub">Decks made without signing in are saved in this browser, where anyone who uses it can see them.${login?' Sign in to keep your decks private.':''}</p>${login?'<button class="btn" data-signin>Sign in</button>':''}`;
   const all=Object.entries(decks).sort((a,b)=>collate(a[1].name,b[1].name));
-  box.innerHTML=`${login?deckTabs(true):''}<div class="bar"><h2>${login?'My decks':'Decks'}</h2><div>${all.length?currencyPick():''}<button class="btn" data-import>Paste a list</button><button class="btn main" data-new>New deck</button></div></div>
+  box.innerHTML=`${login?deckTabs(true):''}<div class="bar"><h2>${login?'My decks':'Decks'}</h2><div>${all.length?shopPick()+currencyPick():''}<button class="btn" data-import>Paste a list</button><button class="btn main" data-new>New deck</button></div></div>
 ${note}
 ${all.length?deckRows(all,'deck'):'<p class="empty">Press New deck to build one card by card, or paste a list you already have.</p>'}`;
 }
 // The list of decks. Each has a picture of its commander, or else of its most expensive card.
 function deckRows(all,to){
   return`<ul class="decks">${all.map(([id,d])=>{
-    const v=readDeck(d.text),{format}=deckMeta(d.text),face=v.rows.find(r=>r.part==='Commander')??v.rows.reduce((a,r)=>!a||r.card.lo>a.card.lo?r:a,null);
+    const v=readDeck(d.text),{format}=deckMeta(d.text),face=v.rows.find(r=>r.part==='Commander')??v.rows.reduce((a,r)=>!a||rowCost(r)/r.qty>rowCost(a)/a.qty?r:a,null);
     const colors=[...'WUBRG'].filter(c=>v.rows.some(r=>r.part!=='Maybeboard'&&r.info?.identity.includes(c))),img=picture(face?.face,'small');
-    return`<li><a href="#${to}-${esc(id)}">${img?`<img src="${img}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span class="what"><b>${esc(d.name)}</b><span class="sub">${[format,count(v.n),...v.bad.length?[count(v.bad.length,'line')+' not found']:[],...d.share?['public']:[]].map(esc).join(', ')}</span>${colors.length?`<span class="cost">${colors.map(pip).join('')}</span>`:''}</span><span class="worth"><b>${money(v.best)}</b><span class="sub">at the cheapest shops</span></span></a></li>`}).join('')}</ul>`;
+    return`<li><a href="#${to}-${esc(id)}">${img?`<img src="${img}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span class="what"><b>${esc(d.name)}</b><span class="sub">${[format,count(v.n),...v.bad.length?[count(v.bad.length,'line')+' not found']:[],...d.share?['public']:[]].filter(Boolean).map(esc).join(', ')}</span>${colors.length?`<span class="cost">${colors.map(pip).join('')}</span>`:''}</span><span class="worth"><b>${money(v.best)}</b><span class="sub">${fromShops()}${v.unpriced?`,<br>without ${count(v.unpriced)}`:''}</span></span></a></li>`}).join('')}</ul>`;
 }
 
 // ---- One deck. The frame is made once, so typing and scrolling are not disturbed, and the parts in
@@ -1038,7 +1062,7 @@ function drawHead(){
   return`<a class="back" href="#${own?'decks':'publicdecks'}">${own?'All decks':'All public decks'}</a>
 <div class="dtop">${own?`<label class="dname">Deck name<input id="dname" maxlength="60" autocomplete="off" value="${esc(deck.name)}"></label>`:`<h2>${esc(deck.name)}</h2>`}
 <div>${own?pick('dformat','Format',[['','No format'],...formats.map(f=>[f,f])],shared)+(account?pick('deckwho','Who can see it',[['','Private'],['1','Public']],deck.share?'1':''):''):''}</div></div>
-<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> at the cheapest shops</span>${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
+<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
 ${drawAlerts()}
 ${meta.notes?`<p class="notes">${esc(meta.notes)}</p>`:''}
 <div class="dacts">${own?`<button class="btn" data-undo${past.length?'':' disabled'}>Undo</button><button class="btn" data-redo${future.length?'':' disabled'}>Redo</button><button class="btn" data-edit>Edit as text</button><button class="btn" data-notes>${meta.notes?'Edit':'Add'} description</button><button class="btn" data-newtag>New tag</button>`:''}<button class="btn" data-export>Export</button><button class="btn" data-clone>${own?'Make a copy':'Copy to my decks'}</button>${!own?'':dropping?'<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>':'<button class="btn" data-askdrop>Delete</button>'}</div>${about}`;
@@ -1098,7 +1122,7 @@ function tellNews(was,now){
 }
 
 // ---- Combos and recommendations.
-const cheapestFace=name=>{const f=printings({name,fin:'',set:'',num:''}).found.filter(c=>!c.ver.includes('n'));return f.length?f.reduce((a,c)=>c.lo<a.lo?c:a):null};
+const cheapestFace=name=>{const f=printings({name,fin:'',set:'',num:''}).found.filter(c=>!c.ver.includes('n'));return f.length?f.reduce(cheaper):null};
 const lowest=name=>printings({name,fin:'',set:'',num:''}).found.reduce((a,c)=>Math.min(a,c.lo),Infinity);
 // Whether a card may join the deck: legal in its format and within its colors.
 function fitsDeck(){
@@ -1122,13 +1146,13 @@ function drawCombos(){
   return`<h3>${real.length?`${count(real.length,comboWord(real))} in this deck`:'No infinite combos in this deck'}</h3>${CREDIT}${list(real,loopsShown)}${more(real,loopsShown,'loops')}
 ${maybe.length?`<h3>${count(maybe.length,'combo')} that ${maybe.length===1?'needs':'need'} one more kind of card</h3><p class="sub">All the named cards are in the deck. Check if another card in it does the rest.</p>${list(maybe,loopsShown)}${real.length>loopsShown?'':more(maybe,loopsShown,'loops')}`:''}
 <h3>One card away</h3><p class="sub">${near.length?`${count(near.length)} that would complete a combo${seen.meta.code?' and fit this deck':''}.`:'No single card would complete a combo with this deck.'}</p>
-<ul class="loop">${near.slice(0,nearShown).map(x=>`<li><div class="has"><div class="pieces">${own?'Add ':''}${piece(x.name)}${changerMark(x.name)}<span class="sub">${lowest(x.name)<Infinity?money(lowest(x.name)):'No price yet'}</span></div>${own?`<button class="btn" data-addcard="${esc(x.name)}" data-key="near ${esc(x.name)}" aria-label="Add ${esc(x.name)}">Add</button>`:''}</div><p>With ${esc(x.all[0].cards.filter(n=>n!==x.name).join(' + '))||'more copies of it'}: ${esc(some(gains(x.all[0]),3,'results'))}.${x.n>1?` It completes ${x.n-1} more.`:''} <a href="https://commanderspellbook.com/combo/${encodeURIComponent(x.all[0].id)}/" target="_blank" rel="noopener">How it works</a></p></li>`).join('')}</ul>${more(near,nearShown,'near')}`;
+<ul class="loop">${near.slice(0,nearShown).map(x=>`<li><div class="has"><div class="pieces">${own?'Add ':''}${piece(x.name)}${changerMark(x.name)}<span class="sub">${lowest(x.name)<Infinity?money(lowest(x.name)):noPrice()}</span></div>${own?`<button class="btn" data-addcard="${esc(x.name)}" data-key="near ${esc(x.name)}" aria-label="Add ${esc(x.name)}">Add</button>`:''}</div><p>With ${esc(x.all[0].cards.filter(n=>n!==x.name).join(' + '))||'more copies of it'}: ${esc(some(gains(x.all[0]),3,'results'))}.${x.n>1?` It completes ${x.n-1} more.`:''} <a href="https://commanderspellbook.com/combo/${encodeURIComponent(x.all[0].id)}/" target="_blank" rel="noopener">How it works</a></p></li>`).join('')}</ul>${more(near,nearShown,'near')}`;
 }
 const changerMark=name=>facts?.get(name)?.extra.changer&&isCommander(seen.v,seen.meta)?'<span class="gc">Game Changer</span>':'';
 
 // The recommendations stay as they are while cards are added, so that nothing moves under the pointer.
 let recs=null,recsMade=null,recShown={},recMost=store.get('recmost',''),recNoGc=store.get('recnogc',false);
-const recKey=()=>[seen.key,seen.meta.code,rules.identity(seen.v.rows),cur].join();
+const recKey=()=>[seen.key,seen.meta.code,rules.identity(seen.v.rows),cur,on].join();
 async function drawRecs(){
   const box=$('drecs'),say=t=>{box.innerHTML=`<p class="empty">${t}</p>`};
   if(!rules)return say(factsFailed?'The recommendations did not load. Reload the page to try again.':'Loading recommendations');
@@ -1153,20 +1177,22 @@ ${recs.sections.map(s=>{const n=recShown[s.key]??(s.key==='fit'?12:6);return`<se
   });
 }
 
-const sorts=()=>[['mv','Mana value'],['name','Name'],['best','Cheapest price'],...SHOPS.map(([k,n])=>[k,n+' price']),['','Deck list']];
+const sorts=()=>[['mv','Mana value'],['name','Name'],['best','Cheapest price'],...SHOPS.filter((_,i)=>on[i]).map(([k,n])=>[k,n+' price']),['','Deck list']];
+// Sorting by a shop that is not ticked now becomes sorting by the cheapest price.
+const deckBy=()=>SHOPS.some(([k],i)=>k===deckSort.by&&!on[i])?'best':deckSort.by;
 function drawPicks(){
   const typed=seen.v.rows.some(r=>r.card.types);    // data from an older build has no types
   return pick('deckview','View',Object.entries(VIEWS),deckView)+
     pick('deckgroup','Group by',[...typed?[['type','Card type']]:[],['tag','Custom tag'],['mv','Mana value'],['color','Color'],['','Nothing']],deckGroup)+
-    pick('deckby','Sort by',sorts(),deckSort.by)+(deckSort.by?pick('deckdir','Order',[['asc','Ascending'],['desc','Descending']],deckSort.dir):'')+currencyPick();
+    pick('deckby','Sort by',sorts(),deckBy())+(deckSort.by?pick('deckdir','Order',[['asc','Ascending'],['desc','Descending']],deckSort.dir):'')+currencyPick()+shopPick();
 }
 // The amounts shown in the row, so four copies count as four.
 function sortRows(rows){
-  const{by,dir}=deckSort,sign=dir==='asc'?1:-1,shop=SHOPS.findIndex(([k])=>k===by);
+  const by=deckBy(),{dir}=deckSort,sign=dir==='asc'?1:-1,shop=SHOPS.findIndex(([k])=>k===by);
   if(!by)return rows;
   const byName=(a,b)=>collate(a.card.name,b.card.name);
   if(by==='name')return[...rows].sort((a,b)=>sign*byName(a,b));
-  const worth=by==='mv'?r=>r.info?.mv:shop>=0?r=>r.at[shop]&&r.at[shop].v[shop]*r.qty:r=>r.card.lo*r.qty;
+  const worth=by==='mv'?r=>r.info?.mv:shop>=0?r=>r.at[shop]&&r.at[shop].v[shop]*r.qty:rowCost;
   return[...rows].sort((a,b)=>{const x=worth(a),y=worth(b);return x==null?(y==null?0:1):y==null?-1:sign*(x-y)||byName(a,b)});
 }
 // Card types, tags and so on divide the main deck. The commander and the sideboard stay on their own.
@@ -1205,20 +1231,20 @@ function drawCards(){
   const gc=r=>seen.changers.some(c=>c.name===r.name)?'<span class="gc" title="Game Changer">GC</span>':'';
   let html;
   if(deckView==='prices')html=groups.length?priceTable(groups,{own,act,heading,zone,wrong,drag,step}):'';
-  else if(deckView==='list')html=`<div class="groups list">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><span class="n">${r.qty}</span><button class="name" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}" ${label(r)}>${esc(r.card.name)}</button>${gc(r)}${manaCost(r.info?.cost)}<span class="cash">${money(r.card.lo*r.qty)}</span>${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  else if(deckView==='list')html=`<div class="groups list">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><span class="n">${r.qty}</span><button class="name" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}" ${label(r)}>${esc(r.card.name)}</button>${gc(r)}${manaCost(r.info?.cost)}<span class="cash">${money(rowCost(r))}</span>${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
   else html=`<div class="groups ${deckView==='images'?'images':'stacks'}">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><button class="face" ${act(r)} data-key="card${r.line} ${esc(g.title)}"${deckView==='images'?'':` data-peek="${picture(r.face)}"`} ${label(r)}><span>${esc(r.card.name)}</span>${picture(r.face)?`<img src="${picture(r.face)}" alt="" loading="lazy" draggable="false" width="488" height="680">`:''}${gc(r)}</button>${r.qty>1?`<span class="n">${r.qty}</span>`:''}${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
   return bad+lead+none+html;
 }
 // The prices view: what the deck costs at each shop, and every card's price there.
 function priceTable(groups,{own,act,heading,zone,wrong,drag,step}){
-  const{v}=seen,{by,dir}=deckSort;
+  const{v}=seen,by=deckBy(),{dir}=deckSort,shops=SHOPS.map((s,i)=>[...s,i]).filter(([,,,i])=>on[i]);
   const head=(k,n)=>`<th${k===by?` aria-sort="${dir==='asc'?'ascending':'descending'}"`:''}><button class="by" data-deckby="${k}" data-key="by${k}">${n}</button></th>`;
   const cell=(r,i)=>{const c=r.at[i],p=c?.v[i];return`<td data-l="${SHOPS[i][1]}" class="${c?p===r.card.lo?'low':'':'none'}">${c?`<button class="pv" data-open="${esc(c.id)}" title="${esc(version(c))}">${money(p*r.qty)}</button>${r.qty>1?`<span class="sub">${money(p)} each</span>`:''}`:'–'}</td>`};
   const row=(r,g)=>`<tr${drag(r,g)}${wrong(r)?' class="wrong"':''}><td>${own?`<span class="qty">${step(r,g,r.qty-1,r.qty>1?'−':'×')}<span>${r.qty}</span>${step(r,g,r.qty+1,'+')}</span>`:`${r.qty} × `}<button class="open" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span>
-<span class="tags">${Object.entries(TYPES).filter(([k])=>r.card.types.includes(k)).map(([,[n]])=>`<span>${n}</span>`).join('')}${r.tags.map(t=>`<span class="own">${esc(t)}</span>`).join('')}</span></td>${SHOPS.map((_,i)=>cell(r,i)).join('')}<td>${money(r.card.lo*r.qty)}</td></tr>`;
-  return`<div class="totals"><div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.best)}</b><span class="sub">${count(v.n)}</span></div>${SHOPS.map(([k,n],i)=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:'all cards'}</span></div>`}).join('')}</div>
-<table class="deck"><thead><tr>${head('name','Card')}${SHOPS.map(([k,n])=>head(k,n)).join('')}${head('best','Cheapest')}</tr></thead>${groups.map(g=>`<tbody ${zone(g)}><tr class="group"><th colspan="5" scope="rowgroup">${heading(g)}</th></tr>${g.rows.map(r=>row(r,g)).join('')}</tbody>`).join('')}</table>
-<p class="sub">${v.rows.some(r=>r.any)?'For cards without a set in the list, each shop shows its own cheapest version, so the shops may show different ones. Press a price to see which. ':''}${v.rows.some(r=>r.part==='Maybeboard')?'The maybeboard is not part of the totals.':''}</p>`;
+<span class="tags">${Object.entries(TYPES).filter(([k])=>r.card.types.includes(k)).map(([,[n]])=>`<span>${n}</span>`).join('')}${r.tags.map(t=>`<span class="own">${esc(t)}</span>`).join('')}</span></td>${shops.map(([,,,i])=>cell(r,i)).join('')}<td>${money(rowCost(r))}</td></tr>`;
+  return`<div class="totals">${shops.length>1?`<div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.unpriced<v.n?v.best:null)}</b><span class="sub">${v.unpriced?`without ${count(v.unpriced)} with no price`:count(v.n)}</span></div>`:''}${shops.map(([k,n,,i])=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:'all cards'}</span></div>`}).join('')}</div>
+<table class="deck"><thead><tr>${head('name','Card')}${shops.map(([k,n])=>head(k,n)).join('')}${head('best','Cheapest')}</tr></thead>${groups.map(g=>`<tbody ${zone(g)}><tr class="group"><th colspan="${shops.length+2}" scope="rowgroup">${heading(g)}</th></tr>${g.rows.map(r=>row(r,g)).join('')}</tbody>`).join('')}</table>
+<p class="sub">${shops.length>1&&v.rows.some(r=>r.any)?'For cards without a set in the list, each shop shows its own cheapest version, so the shops may show different ones. Press a price to see which. ':''}${v.rows.some(r=>r.part==='Maybeboard')?'The maybeboard is not part of the totals.':''}</p>`;
 }
 
 function drawStats(){
@@ -1229,14 +1255,14 @@ function drawStats(){
   const pct=x=>`${Math.round(x*100)}%`,tile=(n,label,sub='')=>`<div>${label}<b>${n}</b><span class="sub">${sub}</span></div>`;
   const needed=Object.values(s.need).reduce((a,b)=>a+b),sources=c=>s.make[c].lands+s.make[c].others,most=Math.max(1,...Object.keys(s.make).map(sources));
   const types=Object.entries(TYPES).map(([k,[one,many]])=>[one,many,v.rows.filter(r=>(r.part==='Main deck'||r.part==='Commander')&&r.types.includes(k)).reduce((t,r)=>t+r.qty,0)]).filter(([,,n])=>n);
-  const dear=v.rows.filter(r=>r.part!=='Maybeboard').sort((a,b)=>b.card.lo*b.qty-a.card.lo*a.qty).slice(0,8);
+  const dear=v.rows.filter(r=>r.part!=='Maybeboard'&&rowCost(r)!=null).sort((a,b)=>rowCost(b)-rowCost(a)).slice(0,8);
   const lead=rules.FORMATS[meta.code]?.lead;
   box.innerHTML=`<div class="totals tiles">${tile(s.average==null?'–':s.average.toFixed(2),'Average mana value',s.averageAll==null?'':`${s.averageAll.toFixed(2)} with lands`)}${tile(s.lands,'Lands',s.deck?`${pct(s.lands/s.deck)} of the library`:'')}${tile(s.openingLands==null?'–':s.openingLands.toFixed(1),'Lands in an opening hand','on average, in 7 cards')}${tile(s.twoToFour==null?'–':pct(s.twoToFour),'Hands with 2 to 4 lands','of all opening hands')}</div>
 <div class="charts"><section><h3>Mana curve</h3><p class="legend"><span><i style="--c:var(--cm)"></i>Creatures and other permanents</span><span><i style="--c:var(--tcg)"></i>Instants and sorceries</span></p>
 <div class="curve">${s.curve.map((c,n)=>{const all=c.permanents+c.others,name=n<7?n:'7+';return`<div class="col" tabindex="0" aria-label="Mana value ${name}: ${count(all)}, ${c.permanents} permanents and ${c.others} instants and sorceries"><span class="top">${all||''}</span>${c.others?`<i style="--c:var(--tcg);height:${c.others/top*170}px"></i>`:''}${c.permanents?`<i style="--c:var(--cm);height:${c.permanents/top*170}px"></i>`:''}<span class="base">${name}</span>${all?`<span class="tipbox"><b>Mana value ${name}</b><br>${c.permanents} permanents, ${c.others} instants and sorceries<br>${c.names.slice(0,8).map(esc).join('<br>')}${c.names.length>8?`<br>and ${c.names.length-8} more`:''}</span>`:''}</div>`}).join('')}</div><p class="sub">Cards by mana value, without lands.</p></section>
 <section><h3>Colors</h3><table class="colors"><thead><tr><th>Color</th><th>Symbols in costs</th><th>Cards that make it</th></tr></thead><tbody>${Object.entries(rules.COLORS).filter(([c])=>s.need[c]||sources(c)).map(([c,n])=>`<tr><th scope="row">${pip(c)} ${n}</th><td>${s.need[c]?`<span class="meter" style="width:${s.need[c]/needed*100}%"></span>`:''}${s.need[c]}${needed?` (${pct(s.need[c]/needed)})`:''}</td><td>${sources(c)?`<span class="meter" style="width:${sources(c)/most*100}%"></span>`:''}${sources(c)}<span class="sub">${count(s.make[c].lands,'land')}</span></td></tr>`).join('')}</tbody></table></section>
 <section><h3>Card types</h3><table class="colors"><tbody>${types.map(([,many,n])=>`<tr><th scope="row">${many}</th><td><span class="meter" style="width:${n/Math.max(...types.map(t=>t[2]))*100}%"></span>${n}</td></tr>`).join('')}</tbody></table><p class="sub">A card with two types is counted under both.</p></section>
-<section><h3>Most expensive cards</h3><ol class="dear">${dear.map(r=>`<li><button class="pv" data-open="${esc(r.card.id)}" data-peek="${picture(r.face)}">${r.qty>1?r.qty+' ':''}${esc(r.card.name)}</button><span>${money(r.card.lo*r.qty)}</span></li>`).join('')}</ol></section>
+<section><h3>Most expensive cards</h3><ol class="dear">${dear.map(r=>`<li><button class="pv" data-open="${esc(r.card.id)}" data-peek="${picture(r.face)}">${r.qty>1?r.qty+' ':''}${esc(r.card.name)}</button><span>${money(rowCost(r))}</span></li>`).join('')}</ol></section>
 ${lead?`<section><h3>Game Changers (${s.changers.length})</h3><p>${s.changers.length?s.changers.map(esc).join(', '):'None in this deck.'}</p><p class="sub">Cards on Wizards of the Coast's Game Changers list. In the Commander Brackets, brackets 1 and 2 have none and bracket 3 has at most three.</p></section>`:''}</div>`;
 }
 function openTab(name){
@@ -1326,7 +1352,7 @@ async function findCards(more){
 function drawFound(){
   inFinder('findlist').innerHTML=search.cards.slice(0,search.shown).map(c=>{
     const pics=c.image_uris??c.card_faces?.[0]?.image_uris,ours=u=>/^https:\/\/cards\.scryfall\.io\//.test(u)?u:'',price=names&&printings({name:c.name,fin:'',set:'',num:''}).found.reduce((a,x)=>Math.min(a,x.lo),Infinity);
-    return`<li draggable="true" data-dragname="${esc(c.name)}">${ours(pics?.small)?`<img src="${esc(pics.small)}" alt="" loading="lazy" draggable="false" width="146" height="204" data-peek="${esc(ours(pics.normal))}">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b>${manaCost(c.mana_cost??c.card_faces?.[0]?.mana_cost)}<span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):'No price yet'}${seen?changerMark(c.name)?', Game Changer':'':''}<span data-have="${esc(fold(c.name))}"></span></span></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button></li>`}).join('');
+    return`<li draggable="true" data-dragname="${esc(c.name)}">${ours(pics?.small)?`<img src="${esc(pics.small)}" alt="" loading="lazy" draggable="false" width="146" height="204" data-peek="${esc(ours(pics.normal))}">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b>${manaCost(c.mana_cost??c.card_faces?.[0]?.mana_cost)}<span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):noPrice()}${seen?changerMark(c.name)?', Game Changer':'':''}<span data-have="${esc(fold(c.name))}"></span></span></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button></li>`}).join('');
   inFinder('findmore').hidden=search.shown>=search.cards.length&&!search.next;
   if(seen?.own)showInDeck(seen.v);
 }
@@ -1377,7 +1403,7 @@ function drawCardWindow(){
   const r=seen.v.rows.find(r=>r.line===cardWindow);
   if(!r)return $('deckdlg').close();
   redraw('cardin',()=>{
-    const all=names.get(fold(r.card.name)).filter(c=>!c.replica||c===r.card).sort((a,b)=>a.lo-b.lo),words=plain(versionFind).split(/\s+/).filter(Boolean);
+    const all=names.get(fold(r.card.name)).filter(c=>!c.replica||c===r.card).sort(byPrice),words=plain(versionFind).split(/\s+/).filter(Boolean);
     const match=all.filter(c=>words.every(w=>plain(version(c)+' '+c.set).includes(w))),every=uniqueTags([...deckTags(seen.v),...Object.values(decks).flatMap(d=>deckTags(readDeck(d.text)))]).sort(collate);
     const img=picture(r.face);
     return`<div class="card ${img?'':'noimg'}">${img?`<div><img src="${img}" alt="${esc(r.card.name)}"></div>`:''}<div><h2 id="dlgtitle">${esc(r.card.name)}</h2>${manaCost(r.info?.cost)}<span class="sub">${esc(r.info?.type??'')}</span>${seen.state?.bad.has(r.card.name)?'<p class="bad">Not allowed in this deck\'s format. See the problems listed at the top of the deck.</p>':''}
@@ -1644,7 +1670,7 @@ function drawBudget(){
   const box=$('budgetpage'),typed=$('budfind')?.value??'',held=document.activeElement?.id;
   if(!swapsReady()){box.innerHTML=`<p class="empty">${swapsBroke()?NOSWAPS:'Loading budget alternatives'}</p>`;return}
   const name=budgetName();
-  const coins=pick('budcur','Currency',['USD','EUR','DKK'].map(c=>[c,c]),cur);
+  const coins=shopPick()+pick('budcur','Currency',['USD','EUR','DKK'].map(c=>[c,c]),cur);
   box.innerHTML=`${name?'<a class="back" href="#budget">All budget alternatives</a>':`<div class="bar"><h2>Budget alternatives</h2><div>${coins}</div></div>`}
 ${name?'':'<p class="sub">Look up an expensive card to see cheaper ones that do the same job. To do it for a whole deck, open the deck and choose Cheaper swaps.</p>'}
 <div class="find"><label>${name?'Look up another card':'Card to replace'}<input id="budfind" type="search" autocomplete="off" placeholder="Rhystic Study" role="combobox" aria-expanded="false" aria-controls="budhints" value="${esc(typed)}"></label><ul class="hints" id="budhints" role="listbox" hidden></ul></div>
@@ -1666,13 +1692,14 @@ function drawHints(){
 const budgetFits=code=>(n,i)=>!code||'LR'.includes(i.legal[code]);
 function budgetCard(asked,coins){
   const name=oneName(names.get(fold(asked))?.[0].name??fronts.get(fold(asked))?.[0].name??asked),info=facts.get(name),face=cheapestFace(name),now=lowest(name);
+  if(info&&face&&now===Infinity&&!on.every(Boolean))return`<div class="budfilts">${coins}</div><p class="empty">${noPrice()} for ${esc(name)}. Tick more shops to see cheaper cards like it.</p>`;
   if(!info||now===Infinity)return`<p class="empty">There is no card with a price called ${esc(asked)}. Check the spelling.</p>`;
   const all=swaps.all.like(name),{most,format,colors,type,sort}=budget;
   const found=swaps.pick(swaps.all,facts,name,{price:lowest,most:parseFloat(most)||Infinity,allowed:budgetFits(format),colors:colors||null,type:!!type,sort});
   const does=[...swaps.all.does(name)].map(k=>swaps.all.jobs[k]).sort((a,b)=>b.worth-a.worth).slice(0,5),caps=cur==='DKK'?[2,5,10,25,50,100,200]:[.25,.5,1,2,5,10,25];
   const changer=info.extra.changer?' <span class="gc">Game Changer</span>':'';
   return`<div class="wanted"><button class="face" ${face?`data-open="${esc(face.id)}"`:'disabled'} aria-label="Prices of ${esc(name)}"><span>${esc(name)}</span>${picture(face)?`<img src="${picture(face)}" alt="" width="488" height="680">`:''}</button>
-<div><h2>${esc(name)}</h2>${manaCost(info.cost)}<span class="sub">${esc(info.type)}</span><p class="big">${money(now)}</p><span class="sub">at the cheapest shop, in the cheapest version${changer}</span>${does.length?`<p>What it does:</p><ul>${does.map(j=>`<li>${esc(j.label)}</li>`).join('')}</ul>`:''}</div></div>
+<div><h2>${esc(name)}</h2>${manaCost(info.cost)}<span class="sub">${esc(info.type)}</span><p class="big">${money(now)}</p><span class="sub">${fromShops('at the cheapest shop')}, in the cheapest version${changer}</span>${does.length?`<p>What it does:</p><ul>${does.map(j=>`<li>${esc(j.label)}</li>`).join('')}</ul>`:''}</div></div>
 ${!all.length?`<p class="empty">${now<conv(.5,'USD')?'This card already costs so little that we don\'t look for cheaper ones.':'No cheaper card is close enough to this one.'}</p>`:`<div class="budfilts">${pick('budmost','Highest price',[['','Any cheaper card'],...caps.filter(n=>n<now).map(n=>[String(n),'Up to '+money(n)])],most)}
 ${pick('budformat','Legal in',[['','Any format'],...Object.entries(rules.FORMATS).map(([k,f])=>[k,f.name])],format)}
 ${pick('budcolors','Colors',[['','Fits the same decks'],['any','Any colors']],colors)}${pick('budtype','Card type',[['','Any type'],['1','Same type']],type)}${pick('budsort','Sort by',[['like','Best match'],['price','Lowest price'],['played','Most played']],sort)}${coins}</div>
@@ -1729,14 +1756,14 @@ async function drawSwaps(){
   if(!recsMade)try{recsMade=await import('./recommend.js')}catch(e){console.error(e)}
   if(tab!=='swaps'||$('dswaps')!==box)return;
   const all=swapRows(),lines=new Set(all.map(r=>r.key));
-  for(const[k,o]of chosen){const r=all.find(r=>r.key===k);if(!r||r.name!==o.of)chosen.delete(k)}    // the deck was changed
+  for(const[k,o]of chosen){const r=all.find(r=>r.key===k);const same=r?.name===o.of&&r.options.find(x=>x.name===o.name);if(same)chosen.set(k,{...same,of:o.of});else chosen.delete(k)}    // the deck, the shops or the currency changed
   const over=swapOver===''?conv(2,'USD'):parseFloat(swapOver),steps=cur==='DKK'?[5,10,20,50,100]:[1,2,5,10,20],list=all.filter(r=>r.price>=over-.004||chosen.has(r.key));
   const saved=[...chosen].reduce((t,[k,o])=>{const r=all.find(r=>r.key===k);return t+r.qty*(r.price-o.price)},0),total=seen.v.best;
   if(!lines.size)return say(seen.v.rows.length?'Nothing in this deck has a cheaper alternative.':'Add some cards first.');
   const taken=new Map([...chosen].map(([k,o])=>[o.name,k]));
   redraw('dswaps',()=>`<div class="swaptop">${pick('swapover','Show cards that cost',[...swapOver===''||steps.includes(+swapOver)?[]:[[swapOver,money(+swapOver)+' or more']],...steps.map(n=>[String(n),money(n)+' or more'])],swapOver===''?String(cur==='DKK'?10:2):swapOver)}
 <form id="goalform"><label>Bring the deck down to (${cur})<input id="goal" type="number" min="0" step="any" inputmode="decimal" placeholder="${Math.round(total/2)}"></label><button class="btn">Suggest swaps</button></form></div>
-<p class="sub">The deck costs ${money(total)} at the cheapest shops. Choose a cheaper card for any of these, or type an amount and get suggestions. Nothing changes until you press Make the swaps.</p>
+<p class="sub">The deck costs ${money(total)} ${fromShops()}. Choose a cheaper card for any of these, or type an amount and get suggestions. Nothing changes until you press Make the swaps.</p>
 ${swapSay?`<p role="status"><b>${esc(swapSay)}</b></p>`:''}
 ${list.length?`<ul class="swaps">${list.slice(0,swapsShown).map(r=>{
     const mine=chosen.get(r.key),free=r.options.filter(o=>!taken.has(o.name)||taken.get(o.name)===r.key),show=[...mine?[free.find(o=>o.name===mine.name)??mine]:[],...free.filter(o=>o.name!==mine?.name)].slice(0,3);
@@ -1755,9 +1782,9 @@ function swapRows(){
   const about=recsMade?.themes(v.rows,facts)??{weights:{},tribes:{}},known=new Map(),price=n=>{if(!known.has(n))known.set(n,lowest(n));return known.get(n)};
   // A card that also fits what the deck is about goes up a little.
   const bonus=(n,i)=>1+Math.min(.25,.05*[...i.extra.does??''].reduce((t,k)=>t+(about.weights[k]??0),0)+(Object.keys(about.tribes).some(k=>i.type.includes(k)||i.extra.names?.includes(k))?.12:0));
-  return v.rows.filter(r=>r.info&&(r.part==='Main deck'||r.part==='Sideboard'||r.part==='Companion'||r.part==='Commander')).map(r=>{
+  return v.rows.filter(r=>r.info&&r.card.lo<Infinity&&(r.part==='Main deck'||r.part==='Sideboard'||r.part==='Companion'||r.part==='Commander')).map(r=>{
     const now=r.card.lo,name=oneName(r.name),low=price(name),options=[];
-    if(low<now*.9)options.push({name,same:true,card:printings({name,fin:'',set:'',num:''}).found.reduce((a,c)=>c.lo<a.lo?c:a),like:100,price:low,saves:now-low});
+    if(low<now*.9)options.push({name,same:true,card:printings({name,fin:'',set:'',num:''}).found.reduce(cheaper),like:100,price:low,saves:now-low});
     // A commander is what the deck is built around, so only a cheaper version is suggested for it.
     if(r.part==='Main deck'||r.part==='Sideboard')options.push(...swaps.pick(swaps.all,facts,name,{price,from:now,colors:colors??'any',allowed:(n,i)=>allowed(n,i)&&!have.has(n),bonus}));
     return{key:r.line,row:r,name:r.name,qty:r.qty,price:now,combo:inCombo.has(r.name),keep:inCombo.has(r.name)?2:1,options:options.slice(0,12)};
@@ -2207,7 +2234,12 @@ document.querySelector('#prices thead').onclick=e=>{
 };
 let timer;for(const i of FIELDS)$(i).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{save();redo()},i==='q'?120:0)});
 $('cur').onchange=()=>{const old=cur;cur=$('cur').value;$('min').value=Math.round((parseFloat($('min').value)||0)/data.rates[old]*data.rates[cur]*100)/100;save();price();pairs=null;swapOver='';redo();drawDecks();drawBoxes();drawBudget()};
-$('shops').onchange=()=>{on=[...document.querySelectorAll('#shops input')].map(b=>b.checked);showShops();if(data){save();compare();redo()}};
+$('shops').onchange=()=>useShops([...document.querySelectorAll('#shops input')].map(b=>b.checked));
+document.querySelector('main').addEventListener('change',e=>{
+  const k=e.target.dataset.shop;if(!k)return;
+  useShops(SHOPS.map(([s],i)=>s===k?e.target.checked:on[i]));
+  [...document.querySelectorAll(`[data-shop=${k}]`)].find(b=>b.offsetParent)?.focus({preventScroll:true});    // the box was drawn again
+});
 $('watched').onclick=()=>{onlyWatched=!onlyWatched;$('watched').setAttribute('aria-pressed',onlyWatched);redo()};
 $('more').onclick=()=>{shown+=100;list()};
 $('list').onclick=e=>{
