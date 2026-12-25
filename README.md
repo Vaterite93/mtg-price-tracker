@@ -80,7 +80,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   Changes over 90 days or more also skip a price 100 or more times off today's.
 - **Shops** can be ticked on and off above the card list. The list then leaves out cards
   without a price at the ticked shops, and works out the highest price, gap, change and
-  trend from those shops only. The card window follows it too. Decks always compare all three.
+  trend from those shops only. The same choice is on the Decks and Budget pages,
+  where every lowest price comes from the ticked shops, and in the card window. Booster boxes have their own.
 - **Trend** is worked out in the browser from the average change across the ticked shops. A
   card is spiking at 10% or more over 7 days, and otherwise trending at 10% or more over
   30 days. A card that is neither but moved 10% or more over 90 days is trending
