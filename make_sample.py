@@ -29,6 +29,7 @@ def main():
         cards[uid] = {
             "name": name, "setCode": rnd.choice(list(SETS)), "number": str(i + 1),
             "rarity": rnd.choice(["rare", "mythic", "uncommon"]), "purchaseUrls": {},
+            "types": rnd.choice([["Land"], ["Creature"], ["Artifact", "Creature"], ["Instant"], ["Sorcery"], ["Enchantment"]]),
             "identifiers": {},
         }
         base = rnd.lognormvariate(2.6, 0.9)

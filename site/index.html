@@ -153,10 +153,27 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
  .deck thead{display:none}
  .deck tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
  .deck td,.deck :is(td,th):first-child,.deck :is(td,th):nth-child(2){border:0;padding:0;text-align:left;width:auto}
- .deck td:first-child{grid-column:1/-1}.deck td:last-child{display:none}
+ .deck td:first-child,.deck .group th{grid-column:1/-1}.deck .group{padding:22px 0 0}.deck .group th{padding:0 0 6px;border:0}
+ .qty button{width:40px;height:40px}.tags>*{padding:6px 10px}.deck td:last-child{display:none}
  .totals.three{grid-template-columns:1fr}.deck.box td:last-child{display:block}.deck.box td{white-space:normal}.boxes td:nth-child(2):last-child{grid-column:1/-1}.deck.box td[data-l="Pull rate"] .sub{display:inline;margin-left:8px}.deck.box td[data-l="Pull rate"]{grid-column:1/-1}
  .deck td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;color:var(--soft)}
 }
+#deckpage #findform{display:flex;flex-wrap:wrap;gap:12px;align-items:end;max-width:none;margin:0}#findform label:first-child{flex:1 1 260px}#findform input{width:100%}
+#finder{margin:24px 0 8px;padding:18px;border:1px solid var(--line);border-radius:8px}#findsay{margin:10px 0 0}#findsay:empty{display:none}
+#findlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));column-gap:28px}
+#findlist li{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#findlist img,.noart{display:block;width:58px;height:81px;border-radius:3px;background:var(--line)}#findmore{margin-top:14px}
+.deck .group th{padding:26px 0 6px;color:var(--ink);border-bottom:2px solid var(--line)}.deck .group:hover{background:none}
+#deckpage .group h3{display:inline;margin:0 12px 0 0}.group .pv,.note .pv{color:var(--accent);text-decoration:underline;padding:6px 0;font-weight:400}
+.qty{display:inline-flex;align-items:center;margin-right:10px;border:1px solid var(--line);border-radius:6px;vertical-align:middle}.qty>span{min-width:22px;text-align:center}
+.qty button{width:34px;height:34px;border:0;background:none;font-size:18px}.qty button:hover{background:var(--hover)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:13px}.tags>*{padding:3px 9px;border:1px solid var(--line);border-radius:5px;background:none;color:var(--soft)}
+.tags .own{border-color:var(--mat);background:var(--mat);color:#fff}.tags button{border-style:dashed}.tags button:hover{color:var(--ink);border-color:var(--ink)}
+#tagger{width:min(520px,100vw - 24px)}#tagger form{padding:28px}#tagger h2{font-size:28px;padding-right:48px;overflow-wrap:anywhere}#tagger .field{display:grid;gap:4px;margin-top:20px;font-size:14px;color:var(--soft)}
+#tagger .field input{height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+#tagger fieldset{border:0;margin:18px 0 0;padding:0;max-height:40vh;overflow:auto}#tagger legend{padding:0;font-size:14px;color:var(--soft)}
+#tagger fieldset label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}#tagger fieldset input{flex:none;width:18px;height:18px;margin:0 0 0 3px;accent-color:var(--accent)}
+#tagger .bad{color:var(--down);font-weight:600}#tagger .main{background:var(--mat);border-color:var(--mat);color:#fff}#tagger form>div{display:flex;gap:8px}
 dialog{width:min(960px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgb(30 5 12/.6)}
 .card{display:grid;grid-template-columns:240px 1fr;gap:28px;padding:28px}
@@ -191,6 +208,7 @@ summary{cursor:pointer;padding-block:12px}
 </style>
 <dialog id="dlg" aria-labelledby="dname"></dialog>
 <dialog id="who" aria-labelledby="whoname"></dialog>
+<dialog id="tagger" aria-labelledby="tagtitle"></dialog>
 
 <script>{
 const $=i=>document.getElementById(i);
@@ -199,6 +217,9 @@ const SHOPS=[['cm','Cardmarket','EUR'],['tcg','TCGplayer','USD'],['ck','Card Kin
 const SPAN={7:'7 days',30:'30 days',90:'90 days',180:'180 days',365:'1 year',730:'2 years',1095:'3 years'};
 const FIN={n:'Nonfoil',f:'Foil',e:'Etched'};
 const RAR={common:'Common',uncommon:'Uncommon',rare:'Rare',mythic:'Mythic',special:'Special',bonus:'Bonus',none:'Tokens and other'};
+// In the order a deck shows them. A card with several types goes under the first of these it has,
+// so an artifact creature is with the creatures.
+const TYPES={L:['Land','Lands'],C:['Creature','Creatures'],P:['Planeswalker','Planeswalkers'],B:['Battle','Battles'],I:['Instant','Instants'],S:['Sorcery','Sorceries'],A:['Artifact','Artifacts'],E:['Enchantment','Enchantments']};
 const VER={x:'Extended art',s:'Showcase',b:'Borderless',a:'Full art',t:'Textless',r:'Retro frame',z:'Serialized',p:'Promo',l:'Special foil'};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('mtg-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('mtg-'+k,JSON.stringify(v))}catch{}}};
 let data,cards=[],shown=100,hits=[],watch=new Set(),decks={},onlyWatched=false,cur='USD',on=SHOPS.map(()=>true);    // on: which shops are ticked
@@ -254,7 +275,7 @@ function restore(){
 // Start or stop following the signed-in person's watch list.
 function follow(f,user){
   const left=!!account,name=user&&(user.displayName||user.email||'My profile');
-  if(left){leaveForm();$('deckpage').innerHTML=''}    // nothing of this account stays on screen
+  if(left){leaveForm();if($('tagger').open)$('tagger').close();$('deckpage').innerHTML=''}    // nothing of this account stays on screen
   stopSync?.();stopSync=null;account=null;restoring=name||false;store.set('signed',restoring);
   if(!user){left?refreshWatch():showWatch();return Promise.resolve()}
   return new Promise(ready=>{
@@ -505,12 +526,22 @@ function indexNames(){
 }
 const HEADING=/^(commanders?|companions?|deck|main ?(?:deck|board)?|side ?board|maybe ?board|considering|tokens?|about|creatures?|lands?|instants?|sorcer(?:y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|spells?|others?)$/;
 const PART=[[/^commander/,'Commander'],[/^companion/,'Companion'],[/^(deck|main)/,'Main deck'],[/^side/,'Sideboard'],[/^(maybe|considering|token)/,'']];
+// Tags are kept in the list itself, after the card: "1 Sol Ring (C21) 263 #Ramp #Turn one".
+// "(C21) #263" is a collector number, not a tag.
+function splitTags(line){
+  const at=line.replace(/([)\]]\s*)#(?=\d+[a-z★†]?(?:\s|$))/i,'$1 ').search(/\s#[^\s#]/);
+  if(at<0||names.has(fold(line)))return[line,[]];
+  return[line.slice(0,at).trim(),uniqueTags(line.slice(at).split(/\s#(?=\S)/).map(t=>t.replace(/^!/,'')))];
+}
+const cleanTag=t=>t.replace(/[#\s]+/g,' ').trim().slice(0,30).trim();
+const sameTag=(a,b)=>plain(a)===plain(b);
+const uniqueTags=a=>a.map(cleanTag).filter((t,i,all)=>t&&all.findIndex(x=>sameTag(x,t))===i);
 // One line of a list: "4 Lightning Bolt", "4x Lightning Bolt (M11) 149 *F*" or just the name.
 function readCard(line){
-  let qty=1,rest=line;
+  let qty=1,rest=line,form='';    // form: whether the number is before or after the name
   if(!names.has(fold(line))){
     const before=line.match(/^(\d{1,4})(?:\s*x(?=\s))?\s+(.+)$/i),after=line.match(/^(.+?)\s+x\s?(\d{1,4})$/i);
-    if(before)[qty,rest]=[+before[1],before[2]];else if(after)[qty,rest]=[+after[2],after[1]];
+    if(before)[qty,rest,form]=[+before[1],before[2],'before'];else if(after)[qty,rest,form]=[+after[2],after[1],'after'];
   }
   const known=n=>names.has(fold(n))||fronts.has(fold(n));
   let fin='',set='',num='';
@@ -520,7 +551,7 @@ function readCard(line){
     if(m&&(m[2]==='('||data.sets[m[3].toUpperCase()]))[,rest,,set,num]=m;
     if(!known(rest))rest=rest.replace(/\s*\[[^\]]*\]\s*$|\s+#.*$/g,'');
   }
-  return{qty,name:rest.trim(),fin,set:set.toUpperCase(),num:num.toLowerCase()};
+  return{qty,form,name:rest.trim(),fin,set:set.toUpperCase(),num:num.toLowerCase()};
 }
 // The printings a line can mean, and whether the exact one it asks for was found.
 function printings({name,fin,set,num}){
@@ -534,30 +565,61 @@ function printings({name,fin,set,num}){
 }
 function readDeck(text){
   if(!names)indexNames();
-  const rows=[],bad=[];let part='Main deck',about=false;
-  for(let line of text.split(/\r?\n/)){
+  const rows=[],bad=[],ends={};let part='Main deck',about=false;    // ends: the last line of each part
+  for(let[at,line]of text.split(/\r?\n/).entries()){
     line=line.trim();
     const title=line.replace(/^(\/\/|#)\s*/,'').replace(/\s*\(\d+\)$/,'').replace(/:$/,'').trim();
     if(!line)continue;
     if(HEADING.test(title.toLowerCase())){
       about=/^about$/i.test(title);
       part=PART.find(([re])=>re.test(title.toLowerCase()))?.[1]??part;
+      if(!about)ends[part]=at;
       continue;
     }
     if(/^(\/\/|#)/.test(line)||about&&/^name\s/i.test(line))continue;
-    let where=part;
+    let where=part,tags;
+    ends[part]=at;
     line=line.replace(/^SB:\s*/i,()=>{where='Sideboard';return''});
+    [line,tags]=splitTags(line);
     const want=readCard(line),{found,ok}=printings(want);
     if(!where)continue;
-    if(!found.length){if(/^\d/.test(line)||!/(:|\(\d+\))$/.test(line))bad.push(line);continue}
+    if(!found.length){if(/^\d/.test(line)||!/(:|\(\d+\))$/.test(line))bad.push({at,line});continue}
     const cheapest=i=>found.reduce((a,c)=>c.v[i]!=null&&(!a||c.v[i]<a.v[i])?c:a,null);
-    const at=SHOPS.map((_,i)=>cheapest(i)),card=found.reduce((a,c)=>c.lo<a.lo?c:a);
-    rows.push({qty:want.qty,part:where,card,at,ok,any:!want.set||!ok});
+    const prices=SHOPS.map((_,i)=>cheapest(i)),card=found.reduce((a,c)=>c.lo<a.lo?c:a);
+    rows.push({line:at,tags,qty:want.qty,part:where,card,at:prices,ok,any:!want.set||!ok});
   }
   const sum=f=>rows.reduce((t,r)=>t+r.qty*f(r),0);
-  return{rows,bad,n:sum(()=>1),best:sum(r=>r.card.lo),
+  return{rows,bad,ends,n:sum(()=>1),best:sum(r=>r.card.lo),
     shops:SHOPS.map((_,i)=>({total:sum(r=>r.at[i]?.v[i]??0),missing:sum(r=>r.at[i]?0:1)}))};
 }
+// The deck builder changes one line of the list at a time and leaves the rest as the person wrote it.
+const EMPTY='Deck';    // a deck without cards is only this heading, because a public deck can't be blank
+const MAXDECK=20000;    // the same limit as in firestore.rules
+async function changeText(id,text){
+  shareProblem=text.length>MAXDECK?'This deck list is full, so the last change was not saved.':'';
+  if(!shareProblem&&text!==decks[id].text)await saveDeck(id,{...decks[id],text:text.trim()||EMPTY});
+  drawDecks();
+}
+const lines=id=>decks[id].text.split(/\r?\n/);
+function setLine(id,at,line){const all=lines(id);line==null?all.splice(at,1):all[at]=line;changeText(id,all.join('\n'))}
+function withQty(line,qty){
+  const[sb]=line.match(/^\s*(SB:\s*)?/i),[card]=splitTags(line.slice(sb.length).trim()),rest=line.slice(sb.length).trim(),{form}=readCard(card);
+  if(form==='before')return sb+rest.replace(/^\d+/,qty);
+  return sb+(form==='after'?card.replace(/\d+$/,qty)+rest.slice(card.length):`${qty} ${rest}`);
+}
+const withTags=(line,tags)=>[splitTags(line.trim())[0],...tags].join(' #');
+// Add one copy of a card, to its line if that part of the deck has one.
+function addCard(id,name,part){
+  const v=readDeck(decks[id].text),want=printings({name,fin:'',set:'',num:''}).found[0]?.name,all=lines(id);
+  const row=v.rows.find(r=>r.part===part&&r.card.name===want),unknown=!want&&v.bad.find(b=>fold(readCard(b.line).name)===fold(name));
+  if(row)return setLine(id,row.line,withQty(all[row.line],row.qty+1));
+  if(unknown)return setLine(id,unknown.at,withQty(all[unknown.at],readCard(unknown.line).qty+1));
+  if(part in v.ends)all.splice(v.ends[part]+1,0,'1 '+name);
+  else all.push('',part==='Main deck'?'Deck':part,'1 '+name);
+  changeText(id,all.join('\n'));
+}
+const deckTags=v=>uniqueTags(v.rows.flatMap(r=>r.tags)).sort(collate);
+
 async function saveDeck(id,deck,failed=lost){
   await joining;
   const was=decks[id]?.share;
@@ -635,6 +697,8 @@ function showPage(){
   if(deck)drawDecks();if(box)drawBoxes();
 }
 const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
+let deckGroup=store.get('deckgroup','type');
+const firstType=c=>Object.keys(TYPES).find(k=>c.types.includes(k));
 let deckSort=store.get('decksort',{by:'',dir:'desc'});
 function sortDeck(by,dir){deckSort={by,dir};store.set('decksort',deckSort);drawDecks()}
 const currencyPick=()=>`<label>Currency<select id="deckcur">${['USD','EUR','DKK'].map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('')}</select></label>`;
@@ -645,8 +709,8 @@ function drawDecks(){
   if(form){
     const old=form==='new'?null:decks[form];
     box.innerHTML=`<h2>${old?'Edit deck':'Add a deck'}</h2><form><label>Deck name<input id="deckname" maxlength="60" required autocomplete="off" value="${esc(old?.name)}"></label>
-<label>Deck list, one card per line<textarea id="decktext" maxlength="20000" required spellcheck="false" placeholder="4 Lightning Bolt&#10;1 Sol Ring (C21) 263&#10;&#10;Sideboard&#10;2 Negate">${esc(old?.text)}</textarea></label>
-<p class="sub">Lists exported from Moxfield, Archidekt, MTG Arena and similar sites work. Add a set code and number, as in the example, to price that exact version, and *F* after it for foil. Other cards use the cheapest version.</p>
+<label>Deck list, one card per line<textarea id="decktext" maxlength="20000" spellcheck="false" placeholder="4 Lightning Bolt&#10;1 Sol Ring (C21) 263&#10;&#10;Sideboard&#10;2 Negate">${esc(old?.text)}</textarea></label>
+<p class="sub">Lists exported from Moxfield, Archidekt, MTG Arena and similar sites work. Add a set code and number, as in the example, to price that exact version, and *F* after it for foil. Other cards use the cheapest version. Words after a # are tags, such as #Ramp.${old?'':' Leave the list empty to add cards by searching instead.'}</p>
 <div class="bar"><div><button class="btn main">Save deck</button><button class="btn" type="button" data-cancel>Cancel</button></div></div></form>`;
     $('deckname').focus();
     return;
@@ -662,20 +726,27 @@ function drawDecks(){
     box.innerHTML=`${login?deckTabs(true):''}<div class="bar"><h2>${login?'My decks':'Decks'}</h2><div>${all.length?currencyPick():''}<button class="btn main" data-new>Add deck</button></div></div>
 ${note}
 ${all.length?deckRows(all,'deck'):
-'<p class="empty">Paste a deck list to see what all its cards cost together.</p>'}`;
+'<p class="empty">Add a deck to build it card by card, or paste a list you already have.</p>'}`;
     return;
   }
   const link=`#public-${deck.share}`;
   const who=account?`<label>Who can see it<select id="deckwho"><option value="">Private</option><option value="1"${deck.share?' selected':''}>Public</option></select></label>`:'';
   const about=`${shareProblem?`<p class="bad" role="alert">${shareProblem}</p>`:''}${deck.share?`<p class="sub">Anyone can view this deck under <a href="#publicdecks">Public decks</a> or with <a href="${esc(link)}">its link</a>. Your name is not shown. <button class="btn" data-copy="${esc(link)}">Copy link</button></p>`:
     account?'<p class="sub">Only you can see this deck.</p>':login&&!restoring?'<p class="sub">Sign in to be able to make this deck public.</p>':''}`;
-  const buttons=dropping?'<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>':'<button class="btn" data-edit>Edit</button><button class="btn" data-askdrop>Delete</button>';
-  drawDeck(deck,'<a class="back" href="#decks">All decks</a>',who+buttons,about);
+  const buttons=dropping?'<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>':'<button class="btn" data-newtag>New tag</button><button class="btn" data-edit>Edit as text</button><button class="btn" data-askdrop>Delete</button>';
+  drawDeck(deck,'<a class="back" href="#decks">All decks</a>',who+buttons,about,true);
 }
 // One deck with its totals and cards. The controls and the text about it depend on whose deck it is.
-function drawDeck(deck,back,controls,about){
-  const box=$('deckpage');
-  const v=readDeck(deck.text),parts=['Commander','Companion','Main deck','Sideboard'].map(p=>[p,v.rows.filter(r=>r.part===p)]).filter(([,r])=>r.length);
+function drawDeck(deck,back,controls,about,own){
+  const box=$('deckpage'),active=document.activeElement,key=box.contains(active)?active.dataset.key||active.id:'';
+  const v=readDeck(deck.text),tags=deckTags(v),typed=v.rows.some(r=>r.card.types);    // data from an older build has no types
+  // Card types and tags divide the main deck. The commander and the sideboard stay on their own.
+  const split=rows=>{
+    if(deckGroup==='type'&&typed)return[...Object.entries(TYPES).map(([k,[,n]])=>[n,rows.filter(r=>firstType(r.card)===k)]),['Other cards',rows.filter(r=>!firstType(r.card))]];
+    if(deckGroup==='tag'&&tags.length)return[...tags.map(t=>[t,rows.filter(r=>r.tags.some(x=>sameTag(x,t))),t]),['No tag',rows.filter(r=>!r.tags.length)]];
+    return[['Main deck',rows]];
+  };
+  const parts=['Commander','Companion','Main deck','Sideboard'].flatMap(p=>{const rows=v.rows.filter(r=>r.part===p);return p==='Main deck'?split(rows):[[p,rows]]}).filter(([,r])=>r.length);
   const{by,dir}=deckSort,sign=dir==='asc'?1:-1,shop=SHOPS.findIndex(([k])=>k===by);
   // The amounts shown in the row, so four copies count as four.
   const worth=shop>=0?r=>r.at[shop]&&r.at[shop].v[shop]*r.qty:r=>r.card.lo*r.qty;
@@ -683,14 +754,142 @@ function drawDeck(deck,back,controls,about){
   if(by)for(const[,rows]of parts)rows.sort(order);
   const head=(k,n)=>`<th${k===by?` aria-sort="${sign>0?'ascending':'descending'}"`:''}><button class="by" data-deckby="${k}">${n}</button></th>`;
   const pick=(id,label,all,now)=>`<label>${label}<select id="${id}">${all.map(([k,n])=>`<option value="${k}"${k===now?' selected':''}>${n}</option>`).join('')}</select></label>`;
-  const sorting=pick('deckby','Sort by',[['','Deck list'],['best','Cheapest price'],...SHOPS.map(([k,n])=>[k,n+' price']),['name','Name']],by)+(by?pick('deckdir','Order',[['desc','Descending'],['asc','Ascending']],dir):'');
+  const sorting=pick('deckgroup','Group by',[...typed?[['type','Card type']]:[],['tag','Custom tag'],['','Nothing']],deckGroup)+pick('deckby','Sort by',[['','Deck list'],['best','Cheapest price'],...SHOPS.map(([k,n])=>[k,n+' price']),['name','Name']],by)+(by?pick('deckdir','Order',[['desc','Descending'],['asc','Ascending']],dir):'');
   const cell=(r,i)=>{const c=r.at[i],p=c?.v[i];return`<td data-l="${SHOPS[i][1]}" class="${c?p===r.card.lo?'low':'':'none'}">${c?`<button class="pv" data-open="${esc(c.id)}" title="${esc(version(c))}">${money(p*r.qty)}</button>${r.qty>1?`<span class="sub">${money(p)} each</span>`:''}`:'–'}</td>`};
+  const step=(r,n,sign,label,tag)=>`<button data-qty="${n}" data-line="${r.line}" data-key="${sign}${r.line} ${esc(tag)}" aria-label="${label} ${esc(r.card.name)}">${sign}</button>`;
+  const row=(r,tag)=>`<tr><td>${own?`<span class="qty">${step(r,r.qty-1,r.qty>1?'−':'×',r.qty>1?'One less':'Remove',tag)}<span>${r.qty}</span>${step(r,r.qty+1,'+','One more',tag)}</span>`:`${r.qty} × `}<button class="open" data-open="${esc(r.card.id)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span>
+<span class="tags">${Object.entries(TYPES).filter(([k])=>r.card.types.includes(k)).map(([,[n]])=>`<span>${n}</span>`).join('')}${r.tags.map(t=>`<span class="own">${esc(t)}</span>`).join('')}${own?`<button data-tags="${r.line}" data-key="tags${r.line} ${esc(tag)}" aria-label="Tags for ${esc(r.card.name)}">+ Tag</button>`:''}</span></td>${SHOPS.map((_,i)=>cell(r,i)).join('')}<td>${money(r.card.lo*r.qty)}</td></tr>`;
   box.innerHTML=`${back}<div class="bar"><h2>${esc(deck.name)}</h2><div>${sorting}${currencyPick()}${controls}</div></div>${about}
 <div class="totals"><div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.best)}</b><span class="sub">${count(v.n)}</span></div>${SHOPS.map(([k,n],i)=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:'all cards'}</span></div>`}).join('')}</div>
-${v.bad.length?`<div class="note" role="status"><p><b>${count(v.bad.length,'line')} not counted.</b> There is no card with a price under ${v.bad.length===1?'this name':'these names'}. Check the spelling.</p><ul>${v.bad.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}
-${parts.map(([p,rows],i)=>`<h3>${p} (${rows.reduce((t,r)=>t+r.qty,0)})</h3><table class="deck"><thead><tr>${head('name','Card')}${SHOPS.map(([k,n])=>head(k,n)).join('')}${head('best','Cheapest')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.qty} × <button class="open" data-open="${esc(r.card.id)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span></td>${SHOPS.map((_,i)=>cell(r,i)).join('')}<td>${money(r.card.lo*r.qty)}</td></tr>`).join('')}</tbody></table>`).join('')}
+${v.bad.length?`<div class="note" role="status"><p><b>${count(v.bad.length,'line')} not counted.</b> There is no card with a price under ${v.bad.length===1?'this name':'these names'}. Check the spelling.</p><ul>${v.bad.map(b=>`<li>${esc(b.line)}${own?` <button class="pv" data-qty="0" data-line="${b.at}">Remove</button>`:''}</li>`).join('')}</ul></div>`:''}
+${own?'<div id="findslot"></div>':''}
+${parts.length?`<table class="deck"><thead><tr>${head('name','Card')}${SHOPS.map(([k,n])=>head(k,n)).join('')}${head('best','Cheapest')}</tr></thead>${parts.map(([p,rows,tag])=>`<tbody><tr class="group"><th colspan="5" scope="rowgroup"><h3>${esc(p)} (${rows.reduce((t,r)=>t+r.qty,0)})</h3>${own&&tag?`<button class="pv" data-edittag="${esc(tag)}">Edit tag</button>`:''}</th></tr>${rows.map(r=>row(r,tag??'')).join('')}</tbody>`).join('')}</table>`:v.bad.length?'':`<p class="empty">${own?'This deck is empty. Search above to add the first card.':'This deck is empty.'}</p>`}
 ${v.rows.some(r=>r.any)?'<p class="sub">For cards without a set in your list, each shop shows its own cheapest version, so the shops may show different ones. Press a price to see which.</p>':''}`;
+  if(own){$('findslot').replaceWith(finder);showInDeck(v)}
+  // The page is drawn again after each change, so put the keyboard back where it was.
+  if(finder.contains(active)&&own)active.focus({preventScroll:true});
+  else if(key)[...box.querySelectorAll('[data-key],[id]')].find(e=>(e.dataset.key||e.id)===key)?.focus({preventScroll:true});
 }
+
+// Card search in the deck builder, answered by Scryfall. It stays in place when the deck is drawn again.
+const FOUND=innerWidth<700?6:12;
+const finder=document.createElement('section');
+finder.id='finder';finder.setAttribute('aria-label','Add cards');
+finder.innerHTML=`<form id="findform"><label>Search Scryfall for cards to add<input id="find" type="search" autocomplete="off" placeholder="Card name, or t:instant c:red" maxlength="300"></label>
+<label>Add to<select id="findpart"><option>Main deck</option><option>Commander</option><option>Sideboard</option></select></label><button class="btn main">Search</button></form>
+<p class="sub" id="findsay" role="status"></p><ul id="findlist"></ul><button class="btn" id="findmore" type="button" hidden>Show more</button>`;
+const inFinder=i=>finder.querySelector('#'+i);
+let search={q:'',cards:[],shown:0,next:null,total:0},findTimer,lastAsk=0;
+function resetFinder(){
+  clearTimeout(findTimer);search={q:'',cards:[],shown:0,next:null,total:0};
+  inFinder('find').value='';inFinder('findpart').selectedIndex=0;inFinder('findsay').textContent='';drawFound();
+}
+// Scryfall asks for a pause between requests.
+async function scryfall(url){
+  const wait=lastAsk+500-Date.now();
+  lastAsk=Math.max(Date.now(),lastAsk+500);
+  if(wait>0)await new Promise(ok=>setTimeout(ok,wait));
+  const r=await fetch(url,{headers:{Accept:'application/json'}});
+  if(r.status===404)return{data:[],total_cards:0};
+  if(r.status===400)throw new Error('Scryfall did not understand that search. Check the spelling of any filters.');
+  if(!r.ok)throw new Error(r.status===429?'Scryfall is getting too many searches. Wait a minute and try again.':'Scryfall could not be reached. Try again in a moment.');
+  return r.json();
+}
+async function findCards(more){
+  clearTimeout(findTimer);
+  const q=inFinder('find').value.trim(),say=t=>{inFinder('findsay').textContent=t};
+  if(!more){
+    if(q===search.q&&search.cards.length)return;
+    search={q,cards:[],shown:0,next:null,total:0};
+    if(!q){say('');return drawFound()}
+    say('Searching');
+  }
+  const mine=search;
+  try{
+    // Only cards that exist on paper have prices here.
+    const got=await scryfall(more?mine.next:'https://api.scryfall.com/cards/search?'+new URLSearchParams({q:`(${q}) game:paper`}));
+    if(search!==mine)return;
+    mine.cards.push(...got.data);mine.total=got.total_cards;
+    mine.next=got.has_more&&/^https:\/\/api\.scryfall\.com\//.test(got.next_page)?got.next_page:null;
+    mine.shown+=FOUND;
+    say(mine.total?`${count(mine.total)} found`:'No cards match that search.');
+  }catch(e){
+    if(search!==mine)return;
+    console.error(e);
+    if(!more)mine.q='';    // so that the same search can be tried again
+    say(e instanceof TypeError?'Scryfall could not be reached. Check your connection and try again.':e.message);
+  }
+  drawFound();
+}
+function drawFound(){
+  inFinder('findlist').innerHTML=search.cards.slice(0,search.shown).map(c=>{
+    const img=(c.image_uris??c.card_faces?.[0]?.image_uris)?.small,price=names&&printings({name:c.name,fin:'',set:'',num:''}).found.reduce((a,x)=>Math.min(a,x.lo),Infinity);
+    return`<li>${/^https:\/\/cards\.scryfall\.io\//.test(img)?`<img src="${esc(img)}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b><span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):'No price yet'}<span data-have="${esc(fold(c.name))}"></span></span></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button></li>`}).join('');
+  inFinder('findmore').hidden=search.shown>=search.cards.length&&!search.next;
+  const deck=decks[place.slice(6)];
+  if(deck&&data)showInDeck(readDeck(deck.text));
+}
+function showInDeck(v){
+  const have=new Map(),add=(name,n)=>have.set(fold(name),(have.get(fold(name))??0)+n);
+  for(const r of v.rows)add(r.card.name,r.qty);
+  for(const b of v.bad){const c=readCard(b.line);add(c.name,c.qty)}
+  finder.querySelectorAll('[data-have]').forEach(s=>{const n=have.get(s.dataset.have);s.textContent=n?`, ${n} in deck`:''});
+}
+finder.oninput=e=>{if(e.target.id==='find'){clearTimeout(findTimer);const q=e.target.value.trim();if(q.length>2||!q)findTimer=setTimeout(findCards,600)}};
+finder.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.add)addCard(place.slice(6),b.dataset.add,inFinder('findpart').value);
+  else if(b.id==='findmore'){if(search.shown<search.cards.length){search.shown+=FOUND;drawFound()}else findCards(true)}
+};
+
+// The window for tags has two uses: the tags of one card, or the cards of one tag.
+let tagging=null;
+function openTags(what){
+  const id=place.slice(6),v=readDeck(decks[id].text),box=$('tagger');
+  tagging={...what,id,text:decks[id].text};
+  const tick=(value,label,on)=>`<label><input type="checkbox" value="${esc(value)}"${on?' checked':''}><span>${esc(label)}</span></label>`;
+  let title,field,choices;
+  if(what.line!=null){
+    const r=v.rows.find(r=>r.line===what.line);
+    // Tags from the person's other decks are offered too, so they don't have to be typed again.
+    const all=uniqueTags([...deckTags(v),...Object.values(decks).flatMap(d=>deckTags(readDeck(d.text)))]);
+    title=`Tags for ${r.card.name}`;field=['New tag',''];
+    choices=all.map(t=>tick(t,t,r.tags.some(x=>sameTag(x,t)))).join('');
+  }else{
+    title=what.tag?'Edit tag':'New tag';field=['Tag name',what.tag??''];
+    choices=[...v.rows].sort((a,b)=>collate(a.card.name,b.card.name)).map(r=>tick(r.line,r.card.name+(r.part==='Main deck'?'':`, ${r.part.toLowerCase()}`),what.tag&&r.tags.some(x=>sameTag(x,what.tag)))).join('');
+  }
+  box.innerHTML=`<button class="close" type="button" aria-label="Close">×</button><form><h2 id="tagtitle">${esc(title)}</h2>
+<label class="field">${field[0]}<input id="tagname" maxlength="30" autocomplete="off" placeholder="Ramp, Card draw, Removal" value="${esc(field[1])}"></label>
+${choices?`<fieldset><legend>${what.line!=null?'Your tags':'Cards with this tag'}</legend>${choices}</fieldset>`:''}
+<p class="bad" id="tagsay" role="alert"></p><div><button class="btn main">Save</button>${what.tag?'<button class="btn" type="button" data-untag>Delete tag</button>':''}</div></form>`;
+  box.showModal();
+}
+function saveTags(remove){
+  const{id,line,tag,text}=tagging,name=cleanTag($('tagname').value),say=t=>{$('tagsay').textContent=t};
+  if(decks[id]?.text!==text)return say('This deck was changed somewhere else. Close this window and open it again.');
+  const v=readDeck(text),all=lines(id),ticked=[...$('tagger').querySelectorAll('fieldset input:checked')].map(b=>b.value);
+  if(line!=null)all[line]=withTags(all[line],uniqueTags([...ticked,name]));
+  else{
+    if(!remove&&!name)return say('Give the tag a name.');
+    if(!remove&&!ticked.length)return say(v.rows.length?'Tick at least one card.':'Add a card to the deck first.');
+    // Use the spelling the deck already has.
+    const known=!tag&&deckTags(v).find(t=>sameTag(t,name))||name;
+    for(const r of v.rows){
+      const on=!remove&&ticked.includes(String(r.line)),had=r.tags.some(t=>sameTag(t,known)),rest=r.tags.filter(t=>!(tag&&sameTag(t,tag)));
+      // Adding to a tag that exists leaves the cards that already have it alone.
+      if(on&&!had||tag&&(on||rest.length<r.tags.length))all[r.line]=withTags(all[r.line],uniqueTags(on?[...rest,known]:rest));
+    }
+  }
+  const next=all.join('\n');
+  if(next.length>MAXDECK)return say('This deck list is full, so there is no room for more tags.');
+  $('tagger').close();changeText(id,next);
+}
+$('tagger').onsubmit=e=>{e.preventDefault();saveTags()};
+$('tagger').onclick=e=>{
+  if(e.target===$('tagger')||e.target.closest('.close'))$('tagger').close();
+  else if(e.target.closest('[data-untag]'))saveTags(true);
+};
 $('deckpage').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset,id=place.slice(6),redraw=()=>{$('deckpage').innerHTML='';drawDecks()};
@@ -700,6 +899,10 @@ $('deckpage').onclick=e=>{
     sortDeck(d.deckby,deckSort.by!==d.deckby?firstDir(d.deckby):deckSort.dir==='asc'?'desc':'asc');
     $('deckpage').querySelectorAll('[data-deckby]')[n].focus();
   }
+  else if(d.qty){const n=+d.qty,at=+d.line;setLine(id,at,n?withQty(lines(id)[at],n):null)}
+  else if(d.tags)openTags({line:+d.tags});
+  else if('newtag' in d)openTags({});
+  else if(d.edittag)openTags({tag:d.edittag});
   else if('more' in d){b.disabled=true;findPublic(true)}
   else if(d.copy)navigator.clipboard.writeText(location.href.split('#')[0]+d.copy).then(()=>{b.textContent='Link copied'},()=>{b.textContent='Could not copy'});
   else if('move' in d)moveDecks();
@@ -713,13 +916,15 @@ $('deckpage').onclick=e=>{
 };
 $('deckpage').onchange=e=>{
   if(e.target.id==='deckby'){sortDeck(e.target.value,firstDir(e.target.value));$('deckby').focus()}
+  if(e.target.id==='deckgroup'){deckGroup=e.target.value;store.set('deckgroup',deckGroup);drawDecks();$('deckgroup').focus()}
   if(e.target.id==='deckdir'){sortDeck(deckSort.by,e.target.value);$('deckdir').focus()}
   if(e.target.id==='deckwho'){setPublic(place.slice(6),!!e.target.value).then(()=>$('deckwho')?.focus())}
-  if(e.target.id==='deckcur'){$('cur').value=e.target.value;$('cur').onchange();$('deckcur').focus()}
+  if(e.target.id==='deckcur'){$('cur').value=e.target.value;$('cur').onchange();drawFound();$('deckcur').focus()}
 };
 $('deckpage').onsubmit=async e=>{
   e.preventDefault();
-  const name=$('deckname').value.trim(),text=$('decktext').value.trim();if(!name||!text)return;
+  if(e.target.id==='findform')return findCards();
+  const name=$('deckname').value.trim(),text=$('decktext').value.trim()||EMPTY;if(!name)return;
   const id=form==='new'?newDeckId():form;
   const share=decks[id]?.share;
   await saveDeck(id,{name,text,...share&&{share}});
@@ -834,7 +1039,7 @@ $('boxpage').onchange=e=>{
 const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
   if($('dlg').open)$('dlg').close();
   const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+))$/.test(location.hash)?location.hash:'';
-  if(to!==place){place=to;boxShown=100;leaveForm();found=null;foundProblem='';scrollTo(0,0)}
+  if(to!==place){place=to;boxShown=100;leaveForm();resetFinder();if($('tagger').open)$('tagger').close();found=null;foundProblem='';scrollTo(0,0)}
   showPage();
 };
 
@@ -934,7 +1139,7 @@ addEventListener('hashchange',route);addEventListener('resize',draw);
 
 fetch('data/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
   data=d;
-  cards=d.cards.map(([id,name,set,num,rar,fin,sf,raw,c7,c30,ver='',c90=null],i)=>{const setName=d.sets[set]||set;return{i,id,name,set,setName,num,rar,fin,sf,raw,ver,c7,c30,c90,text:plain(name+' '+setName+' '+set)}});
+  cards=d.cards.map(([id,name,set,num,rar,fin,sf,raw,c7,c30,ver='',c90=null,types=''],i)=>{const setName=d.sets[set]||set;return{i,id,name,set,setName,num,rar,fin,sf,raw,ver,types,c7,c30,c90,text:plain(name+' '+setName+' '+set)}});
   $('sample').hidden=!d.sample;
   $('lead').textContent=`${d.min?`Cards worth $${d.min} or more`:'Cards of every rarity'} at Cardmarket, TCGplayer or Card Kingdom. Prices from ${date(Date.parse(d.date)/864e5)}.`;
   for(const[k,n]of Object.entries(d.sets).sort((a,b)=>a[1].localeCompare(b[1])))$('set').add(new Option(n,k));
