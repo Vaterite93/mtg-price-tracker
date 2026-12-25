@@ -50,6 +50,11 @@ OLD_PRICES_URL = ("https://github.com/Vaterite93/mtg-price-tracker/releases/down
 COMBOS = "variants.json.gz"
 COMBOS_URL = "https://json.commanderspellbook.com/" + COMBOS
 
+# What players say each card does, from Scryfall's community tagging project. The list of files says where
+# today's file is. The budget alternatives work without it, but are less exact.
+TAGS = "oracle-tags.jsonl.gz"
+TAG_FILES = "https://api.scryfall.com/bulk-data"
+
 # What is in a Play Booster, from one MTGJSON file per set. They began with Karlov Manor.
 SET_DIR = "sets"
 PLAY_SINCE = "2024-02-01"
@@ -122,7 +127,7 @@ def day_number(iso):
 def fetch(url, path):
     print("Downloading", url, flush=True)
     part = path.with_name(path.name + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "mtg-price-tracker/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "mtg-price-tracker/1.0", "Accept": "*/*"})
     with urllib.request.urlopen(req, timeout=120) as r, open(part, "wb") as f:
         shutil.copyfileobj(r, f, 1 << 20)
     part.replace(path)
@@ -141,6 +146,12 @@ def download(folder):
         fetch(COMBOS_URL, folder / COMBOS)
     except OSError as e:    # the combos from the last build are kept
         print("No new combos:", e)
+    try:
+        fetch(TAG_FILES, folder / "scryfall-files.json")
+        files = json.loads((folder / "scryfall-files.json").read_text(encoding="utf-8"))["data"]
+        fetch(next(f["jsonl_download_uri"] for f in files if f["type"] == "oracle_tags"), folder / TAGS)
+    except Exception as e:      # an older file is nearly as good
+        print("No new card tags:", repr(e))
     (folder / SET_DIR).mkdir(exist_ok=True)
     with gzip.open(folder / "SetList.json.gz", "rt", encoding="utf-8") as f:
         set_list = json.load(f)["data"]
@@ -490,6 +501,32 @@ def read_cards(path, wanted, released, kinds):
     return cards, facts, rules
 
 
+def read_tags(path):
+    """The tags of each card, by its Scryfall oracle id. A card also has the broader tags above its own."""
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            all_tags = {t["id"]: t for t in map(json.loads, f)}
+        above = {}
+
+        def names(tag):
+            if tag not in above:
+                above[tag] = set()      # so that a loop would end
+                above[tag] = {all_tags[tag]["slug"]}.union(
+                    *(names(p) for p in all_tags[tag]["parent_ids"] if p in all_tags))
+            return above[tag]
+
+        found = {}
+        for tag, t in all_tags.items():
+            useful = {n for n in names(tag) if not alternatives.TRIVIA.search(n)}
+            if not alternatives.TRIVIA.search(t["slug"]):
+                for card in t["taggings"]:
+                    found.setdefault(card["oracle_id"], set()).update(useful)
+        return found
+    except Exception as e:      # the prices matter more
+        print("Budget alternatives without card tags:", repr(e))
+        return {}
+
+
 def lowest_prices(rows, sets, rates):
     """What each card costs in USD where it is cheapest, leaving out what can't be played as it."""
     found = {}
@@ -520,7 +557,7 @@ def find_alternatives(rules, prices, tags):
     named = {finder.names[j]: n for j, n in numbers.items()}
     key = {job: n for n, (job, _, _, _) in enumerate(alternatives.JOBS)}
     does = {n: sorted(key[j] for j in finder.jobs[finder.index[n]]) for n in {**named, **cards}}
-    return {"jobs": [[label, worth] for _, worth, label, _ in alternatives.JOBS], "names": list(named),
+    return {"jobs": [[label, worth] for _, worth, label, _ in alternatives.JOBS], "tagged": bool(tags), "names": list(named),
             "does": {n: d for n, d in does.items() if d}, "cards": cards}
 
 
@@ -793,7 +830,8 @@ def build(source, site, min_usd, sample):
         if (data_dir / "combos.json").exists():
             shutil.copy(data_dir / "combos.json", new)
     print("Looking for budget alternatives", flush=True)
-    swaps = find_alternatives({n: r for n, r in rules.items() if n in listed}, lowest_prices(rows, sets, rates), {})
+    swaps = find_alternatives({n: r for n, r in rules.items() if n in listed}, lowest_prices(rows, sets, rates),
+                              read_tags(source / TAGS))
     (new / "alternatives.json").write_text(json.dumps(swaps, **compact), encoding="utf-8")
     print(f"  for {len(swaps['cards'])} cards")
     (new / "boosters.json").write_text(

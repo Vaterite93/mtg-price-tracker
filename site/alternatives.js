@@ -6,7 +6,7 @@ const KINDS=['Land','Creature','Planeswalker','Battle','Instant','Sorcery','Arti
 
 export function readAlternatives(data){
   const jobs=new Map(Object.entries(data.does).map(([name,all])=>[name,new Set(all)]));
-  return{jobs:data.jobs.map(([label,worth])=>({label,worth})),does:name=>jobs.get(name)??new Set(),names:Object.keys(data.cards),
+  return{tagged:data.tagged,jobs:data.jobs.map(([label,worth])=>({label,worth})),does:name=>jobs.get(name)??new Set(),names:Object.keys(data.cards),
     // The cards like this one, the best first: [{name, like}], where like goes from 0 to 100.
     like(name){const all=data.cards[name]??[],out=[];for(let i=0;i<all.length;i+=2)out.push({name:data.names[all[i]],like:all[i+1]});return out}};
 }
@@ -19,7 +19,7 @@ const lower=s=>s[0].toLowerCase()+s.slice(1);
 const and=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0]??'';
 const article=s=>(/^[aeiou]/i.test(s)?'an ':'a ')+lower(s);
 
-export const CLOSE=[[45,'Very close'],[27,'Close'],[0,'Similar idea']];
+export const CLOSE=[[36,'Very close'],[26,'Close'],[0,'Similar idea']];
 export const closeness=like=>CLOSE.find(([least])=>like>=least)[1];
 
 // What two cards share and how the second one differs, as short texts. colors: whether to say which it needs.

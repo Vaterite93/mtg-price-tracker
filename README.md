@@ -113,8 +113,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   of thumb: a card with unusual wording can be missed.
 - **Budget alternatives:** every card worth $0.50 or more gets a list of cheaper cards that do the same job. They
   are on the Budget page, in the window of each card, and under Cheaper swaps in a deck. `alternatives.py` compares
-  what cards do (the patterns in `JOBS`) and the wording of their rules text, where something few cards share counts
-  for more. A higher mana value, another card type and being little played in Commander count against a card. For lands,
+  what cards do (the patterns in `JOBS`), the wording of their rules text and the tags players gave them at
+  [Scryfall Tagger](https://tagger.scryfall.com), where something few cards share counts for more. If the tags can't be
+  downloaded, it uses the other two. A higher mana value, another card type and being little played in Commander count against a card. For lands,
   the colors they make matter most. `build.py` writes the result to `alternatives.json` each day, and
   `site/alternatives.js` sorts it by price, format and colors.
 - **Cheaper swaps** can bring a deck down to an amount. It makes the swaps that save the most for the least difference,

@@ -263,14 +263,24 @@ JOBS = [(k, w, label, re.compile(p, re.M)) for k, w, label, p in JOBS]
 # Finding a card is only the same job when it finds the same kind of card.
 FINDS = {"tutorany": 1, "tutorc": 2, "tutorae": 3, "tutoris": 4, "landramp": 5, "landhand": 5, "tutorgy": 6}
 
-LIKE = {"jobs": .5, "text": .5, "tags": 1.0}    # how much each comparison counts
+LIKE = {"jobs": .6, "text": .3, "tags": .7}    # how much each comparison counts
 EXTRA = .35         # 0 ignores what the other card does besides, .5 is an ordinary cosine
 DEARER, FASTER = .4, .15    # how much a higher or lower mana value counts against a card
-POPULAR = .55       # how much being played in Commander counts
+POPULAR = .65       # how much being played in Commander counts
 KEEP, KEEP_LEGAL = 40, 10   # the best for each card, and the best that are legal in each format
 KEEP_COLORS = 12    # the best outside the card's own colors, for decks that have more
 WORST = .09         # leave out cards less alike than this...
 FEW = 8             # ...but show this many when they are at least half as alike
+
+# Tags about the wording, the picture or the printing rather than what a card is for.
+TRIVIA = re.compile(
+    r"^(?:cycle|deprecated|unique|virtual|old|un|dnd|40k|color|digital|type-errata|name|tutored-by-name)\b"
+    r"|^(?:activated|triggered)-ability|^(?:meme|alliteration|fun-ruling|front-card|vanity-card|uninspired|mix-and-match"
+    r"|paper-compatible|potentially-black-border|aesthetic-counter|unprinted-token|out-of-color-token|offcolor-ability"
+    r"|unnoted-tracked-information|faux-targeting|quadratic|exponential|intervening-if-clause|cast-check|drawback"
+    r"|creature-ability-noncreature|self-replacement-effect|single-target-instant-sorcery|multiple-targets|evasion"
+    r"|repeatable-crime|more-expensive-than-mv|cheaper-than-mv|multiple-bodies|delayed-trigger|cast-on-resolution)$")
+RARE_TAG = 12       # a tag on fewer cards than this counts no more than one on this many
 
 REMINDER = re.compile(r"\([^)]*\)")
 SELF = re.compile(r"\bthis (?:creature|artifact|enchantment|land|equipment|aura|vehicle|saga|permanent)\b")
@@ -322,14 +332,14 @@ def looks(text, card):
 class Likeness:
     """How alike cards are in one respect, from the set of features each has."""
 
-    def __init__(self, features, weight):
+    def __init__(self, features, weight, rare=1):
         have = {}
         for i, found in enumerate(features):
             for x in found:
                 have.setdefault(x, []).append(i)
         n = len(features)
         self.features = features
-        self.worth = {x: (weight(x) * math.log(n / len(on))) ** 2 for x, on in have.items()}
+        self.worth = {x: (weight(x) * math.log(n / max(len(on), min(rare, n)))) ** 2 for x, on in have.items()}
         # A feature that only one card has can't be shared, but still says that the card is special.
         self.have = {x: np.array(on) for x, on in have.items() if len(on) > 1}
         self.size = np.array([sum(self.worth[x] for x in found) for found in features])
@@ -371,7 +381,7 @@ class Finder:
                                     lambda x: (.5, .9, 1)[len(x) - 1])),
         ]
         if tags:
-            self.compare.append((LIKE["tags"], Likeness([tags.get(n, set()) for n in self.names], lambda _: 1)))
+            self.compare.append((LIKE["tags"], Likeness([tags.get(n, set()) for n in self.names], lambda _: 1, RARE_TAG)))
         has = lambda *kinds: np.array([any(k in c["types"] for k in kinds) for c in facts])
         self.land, self.creature = has("Land"), has("Creature")
         self.spell, self.instant = has("Instant", "Sorcery"), has("Instant")
