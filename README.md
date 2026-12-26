@@ -101,6 +101,11 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   leaving out tokens, art cards, oversized cards and gold-bordered or anniversary
   replicas. The sideboard is counted and the maybeboard is shown but not counted. Only the text of the
   list is saved, so the totals follow the daily prices.
+- **Basic lands** can be left out of what decks cost, with a tick box on the deck pages. Snow-covered ones and Wastes count as basic.
+- **Cheapest Cardmarket listing** is another tick box there. It replaces Cardmarket's price trend with the lowest price a copy
+  is for sale at, in any condition and language, from the daily price guide file that Cardmarket publishes. `build.py` writes them to
+  `listings.json`, in the same order as the cards, and leaves out a listing under a tenth of what every shop asks (`WRONG_SHOP`).
+  The other pages always use the trend.
 - **Deck builder:** New deck opens a page for building it. Cards are found through
   [Scryfall](https://scryfall.com/docs/syntax), straight from the visitor's browser, so its filters
   such as `t:instant c:red` work. The deck can be shown as stacks, pictures, a list or prices, and

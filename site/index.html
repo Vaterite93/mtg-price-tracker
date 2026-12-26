@@ -571,12 +571,35 @@ ${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li>
 }
 
 function price(){
+  usingLow=wantLow();
   for(const c of cards){
     c.v=c.raw.map((p,i)=>conv(p,SHOPS[i][2]));
     c.any=Math.min(...c.v.filter(x=>x!=null));    // the lowest price at any shop, ticked or not
+    if(usingLow)c.v[0]=conv(lows.low[c.i],'EUR');
   }
   compare();
 }
+// The deck pages can use Cardmarket's cheapest listing of each card instead of its price trend. The other pages
+// always use the trend, so the prices change when a deck is opened or left.
+let cmLow=store.get('cmlow',false),noBasics=store.get('nobasics',false),lows=null,lowsFailed=false,usingLow=false;
+const wantLow=()=>cmLow&&on[0]&&!!lows&&/^#(deck|public)/.test(place);
+function reprice(){if(data&&wantLow()!==usingLow){price();pairs=nameList=null;redo()}}
+async function loadLows(){
+  if(lows||loadLows.busy)return;
+  loadLows.busy=true;
+  try{
+    const r=await fetch('data/listings.json');if(!r.ok)throw r.status;
+    const d=await r.json();
+    if(d.low.length!==cards.length||d.prices!==data.date)throw'from another day than the prices';
+    lows=d;
+  }catch(e){console.error(e);lowsFailed=true}
+  reprice();drawDecks();drawFound();
+}
+function dealPick(){
+  return`<fieldset class="pickshops"><legend>Cost</legend><div class="ticks"><label><input type="checkbox" id="nobasics"${noBasics?' checked':''}>Leave out basic lands</label><label${on[0]?'':' title="Tick Cardmarket to use this"'}><input type="checkbox" id="cmlow"${cmLow&&on[0]?' checked':''}${on[0]?'':' disabled'}>Cheapest Cardmarket listing</label></div></fieldset>`;
+}
+const lowNote=()=>!cmLow||!on[0]?'':usingLow?`<p class="sub">Cardmarket's cheapest listings are from ${date(Date.parse(lows.date)/864e5)}. They can be played or damaged copies, or in any language, and shipping is not included. Open a card's prices for a link to Cardmarket.</p>`:
+  `<p class="sub" role="status">${lowsFailed?"Cardmarket's cheapest listings are not available right now, so its price trend is shown.":'Loading the cheapest listings'}</p>`;
 // Everything that depends on which shops are ticked. c.lo is the lowest price there, or Infinity.
 function compare(){
   far={};
@@ -592,9 +615,10 @@ const byPrice=(a,b)=>a===b?0:cheaper(a,b)===a?-1:1;
 // Which shops a lowest price comes from. every: how to say it when all are ticked.
 function fromShops(every='at the cheapest shops'){
   const names=SHOPS.filter((_,i)=>on[i]).map(([,n])=>n);
+  if(usingLow&&names.length===1)return'for the cheapest Cardmarket listings';
   return names.length===SHOPS.length?every:names.length===1?'at '+names[0]:'cheapest from '+and(names);
 }
-const noPrice=()=>on.every(Boolean)?'No price yet':'No price '+fromShops().replace('cheapest from','at').replace(' and ',' or ');
+const noPrice=()=>on.every(Boolean)?'No price yet':usingLow&&on.filter(Boolean).length===1?'No listing at Cardmarket':'No price '+fromShops().replace('cheapest from','at').replace(' and ',' or ');
 // The same tick boxes as above the card list, for the other pages with a lowest price.
 function shopPick(){
   const several=on.filter(Boolean).length>1;
@@ -603,7 +627,7 @@ function shopPick(){
 function useShops(now){
   on=now;showShops();
   if(!data)return;
-  save();compare();pairs=nameList=null;swapSay='';redo();drawDecks();drawFound();drawBudget();
+  save();wantLow()===usingLow?compare():price();pairs=nameList=null;swapSay='';redo();drawDecks();drawFound();drawBudget();
 }
 function showShops(){
   const several=on.filter(Boolean).length>1,keys=SHOPS.map(([k])=>k);
@@ -664,7 +688,7 @@ async function open(id){
   dlg.innerHTML=`<button class="close" aria-label="Close">×</button><div class="card ${img?'':'noimg'}">${img}<div><h2 id="dname">${esc(c.name)}</h2><span class="sub">${esc(c.setName)} #${esc(c.num)}, ${[...verNames(c),FIN[c.fin]].join(', ').toLowerCase()}${c.rar?', '+esc(c.rar):''}</span>
 <div class="dacts"><button class="btn" id="dstar" data-star="${esc(c.id)}"></button><div id="dmine"></div></div>
 <div class="oracle" id="dtext"><p class="sub">Loading card text</p></div>
-<div class="shops">${SHOPS.map(([k,n],i)=>inCard(i)?`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b><span id="u-${k}"></span></div>`:'').join('')}</div>
+<div class="shops">${SHOPS.map(([k,n],i)=>inCard(i)?`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b>${usingLow&&!i?`<span class="sub">Cheapest listing. Price trend: ${money(conv(c.raw[0],'EUR'))}</span>`:''}<span id="u-${k}"></span></div>`:'').join('')}</div>
 <div class="ranges">${[30,90,180,365,730,1095].map(r=>[r,SPAN[r]]).map(([r,n])=>`<button class="btn" data-range="${r}" aria-pressed="${r===range}">${n}</button>`).join('')}</div>
 <div id="chart"><p class="sub">Loading history</p></div><div id="near"></div><div id="then"></div><details><summary>History as a table</summary><div class="hist" id="hist"></div></details></div></div>`;
   dlg.querySelector('img')?.addEventListener('error',e=>{e.target.parentNode.remove();dlg.querySelector('.card').classList.add('noimg');draw()});
@@ -792,8 +816,10 @@ function printings({name,fin,set,num}){
   const[found,ok]=finish(same.length?same:inSet.length?inSet:real);
   return{found,ok:ok&&same.length>0};
 }
-// What a line of a deck costs, or null when no ticked shop has the card.
-const rowCost=r=>r.card.lo<Infinity?r.card.lo*r.qty:null;
+// Basic lands, which the visitor can leave out of what a deck costs.
+const BASIC=/^(snow-covered )?(plains|island|swamp|mountain|forest|wastes)( \/\/ |$)/i;
+// What a line of a deck costs, or null when no ticked shop has the card or its cost is left out.
+const rowCost=r=>!r.free&&r.card.lo<Infinity?r.card.lo*r.qty:null;
 function readDeck(text){
   if(!names)indexNames();
   const rows=[],bad=[],ends={};let part='Main deck',about=false;    // ends: the last line of each part
@@ -819,11 +845,12 @@ function readDeck(text){
     const prices=SHOPS.map((_,i)=>cheapest(i)),card=found.reduce(cheaper);
     // The cheapest version may have another name printed on it, so show the cheapest with the real one.
     const face=want.set&&ok?card:found.filter(c=>!c.ver.includes('n')).sort(byPrice)[0]??card;
-    rows.push({line:at,face,tags,name:card.name,types:card.types,info:facts?.get(card.name),qty:want.qty,part:where,card,at:prices,ok,any:!want.set||!ok});
+    rows.push({line:at,face,tags,name:card.name,types:card.types,info:facts?.get(card.name),qty:want.qty,part:where,card,at:prices,free:noBasics&&BASIC.test(card.name),ok,any:!want.set||!ok});
   }
   const sum=f=>rows.reduce((t,r)=>r.part==='Maybeboard'?t:t+r.qty*f(r),0);
-  return{rows,bad,ends,n:sum(()=>1),best:sum(r=>r.card.lo<Infinity?r.card.lo:0),unpriced:sum(r=>rowCost(r)==null?1:0),    // unpriced: cards that no ticked shop has
-    shops:SHOPS.map((_,i)=>({total:sum(r=>r.at[i]?.v[i]??0),missing:sum(r=>r.at[i]?0:1)}))};
+  const paid=f=>sum(r=>r.free?0:f(r));
+  return{rows,bad,ends,n:sum(()=>1),free:sum(r=>r.free?1:0),best:paid(r=>r.card.lo<Infinity?r.card.lo:0),unpriced:paid(r=>r.card.lo<Infinity?0:1),    // unpriced: cards that no ticked shop has
+    shops:SHOPS.map((_,i)=>({total:paid(r=>r.at[i]?.v[i]??0),missing:paid(r=>r.at[i]?0:1)}))};
 }
 // The deck builder changes one line of the list at a time and leaves the rest as the person wrote it.
 // The format and the description are comment lines in the same list, so public decks have them too:
@@ -969,7 +996,8 @@ function drawPublic(){
   const say=t=>`<p class="empty" role="status">${t}</p>`;
   if(!data||!login){box.innerHTML=say(failed?'The prices did not load. Reload the page to try again.':data&&login===false?'This site has no public decks.':'Loading prices');return}
   if(!found&&!foundProblem)findPublic();
-  if(list)box.innerHTML=`${deckTabs(false)}<div class="bar"><h2>Public decks</h2><div>${found?.length?shopPick()+currencyPick():''}</div></div>
+  if(list)box.innerHTML=`${deckTabs(false)}<div class="bar"><h2>Public decks</h2><div>${found?.length?shopPick()+dealPick()+currencyPick():''}</div></div>
+${found?.length?lowNote():''}
 <p class="sub">Decks that people have chosen to show to everyone, latest first.</p>
 ${foundProblem?`<p class="bad" role="alert">${foundProblem}</p>`:''}${found?.length?deckRows(found.map(d=>[d.id,d]),'public')+(foundMore?`<button class="btn more" data-more>Show more decks</button>`:''):foundProblem?'':say(found?'No one has made a deck public yet.':'Loading public decks')}`;
   else if(found)drawDeck(found,false);
@@ -1040,6 +1068,7 @@ function drawDecks(){
   if(onGames())return drawGames();
   if(onCollection())return drawCollection();
   if(/^#(deck|public)/.test(place)&&data&&!facts&&!factsFailed)loadFacts();
+  if(/^#(deck|public)/.test(place)&&data&&cmLow&&on[0]&&!lowsFailed)loadLows();
   if(/^#public/.test(place))return drawPublic();
   if(!/^#deck/.test(place))return;
   const box=$('deckpage'),deck=place==='#decks'?null:decks[openId()];
@@ -1052,7 +1081,8 @@ function drawDecks(){
     account?'<p class="sub">Only you can see your decks, except the ones you make public.</p>':
     `<p class="sub">Decks made without signing in are saved in this browser, where anyone who uses it can see them.${login?' Sign in to keep your decks private.':''}</p>${login?'<button class="btn" data-signin>Sign in</button>':''}`;
   const all=Object.entries(decks).sort((a,b)=>collate(a[1].name,b[1].name));
-  box.innerHTML=`${login?deckTabs(true):''}<div class="bar"><h2>${login?'My decks':'Decks'}</h2><div>${all.length?shopPick()+currencyPick():''}<button class="btn" data-import>Paste a list</button><button class="btn main" data-new>New deck</button></div></div>
+  box.innerHTML=`${login?deckTabs(true):''}<div class="bar"><h2>${login?'My decks':'Decks'}</h2><div>${all.length?shopPick()+dealPick()+currencyPick():''}<button class="btn" data-import>Paste a list</button><button class="btn main" data-new>New deck</button></div></div>
+${all.length?lowNote():''}
 ${note}
 ${all.length?deckRows(all,'deck'):'<p class="empty">Press New deck to build one card by card, or paste a list you already have.</p>'}`;
 }
@@ -1061,7 +1091,7 @@ function deckRows(all,to){
   return`<ul class="decks">${all.map(([id,d])=>{
     const v=readDeck(d.text),{format}=deckMeta(d.text),face=v.rows.find(r=>r.part==='Commander')??v.rows.reduce((a,r)=>!a||rowCost(r)/r.qty>rowCost(a)/a.qty?r:a,null);
     const colors=[...'WUBRG'].filter(c=>v.rows.some(r=>r.part!=='Maybeboard'&&r.info?.identity.includes(c))),img=picture(face?.face,'small');
-    return`<li><a href="#${to}-${esc(id)}">${img?`<img src="${img}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span class="what"><b>${esc(d.name)}</b><span class="sub">${[format,count(v.n),...v.bad.length?[count(v.bad.length,'line')+' not found']:[],...d.share?['public']:[]].filter(Boolean).map(esc).join(', ')}</span>${colors.length?`<span class="cost">${colors.map(pip).join('')}</span>`:''}</span><span class="worth"><b>${money(v.best)}</b><span class="sub">${fromShops()}${v.unpriced?`,<br>without ${count(v.unpriced)}`:''}</span></span></a></li>`}).join('')}</ul>`;
+    return`<li><a href="#${to}-${esc(id)}">${img?`<img src="${img}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span class="what"><b>${esc(d.name)}</b><span class="sub">${[format,count(v.n),...v.bad.length?[count(v.bad.length,'line')+' not found']:[],...d.share?['public']:[]].filter(Boolean).map(esc).join(', ')}</span>${colors.length?`<span class="cost">${colors.map(pip).join('')}</span>`:''}</span><span class="worth"><b>${money(v.best)}</b><span class="sub">${fromShops()}${v.free?',<br>basic lands left out':''}${v.unpriced?`,<br>without ${count(v.unpriced)}`:''}</span></span></a></li>`}).join('')}</ul>`;
 }
 
 // ---- One deck. The frame is made once, so typing and scrolling are not disturbed, and the parts in
@@ -1114,7 +1144,8 @@ function drawHead(){
   return`<a class="back" href="#${own?'decks':'publicdecks'}">${own?'All decks':'All public decks'}</a>
 <div class="dtop">${own?`<label class="dname">Deck name<input id="dname" maxlength="60" autocomplete="off" value="${esc(deck.name)}"></label>`:`<h2>${esc(deck.name)}</h2>`}
 <div>${own?pick('dformat','Format',[['','No format'],...formats.map(f=>[f,f])],shared)+(account?pick('deckwho','Who can see it',[['','Private'],['1','Public']],deck.share?'1':''):''):''}</div></div>
-<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
+<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${usingLow&&on.filter(Boolean).length>1&&(v.shops[0].missing||v.shops[0].total>v.best+.004)?`<span><b>${money(v.shops[0].total)}</b> for the cheapest Cardmarket listings${v.shops[0].missing?`, without ${count(v.shops[0].missing)} that ${v.shops[0].missing===1?'has':'have'} none`:''}</span>`:''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
+${lowNote()}
 ${drawAlerts()}
 ${meta.notes?`<p class="notes">${esc(meta.notes)}</p>`:''}
 <div class="dacts">${own?`<button class="btn" data-undo${past.length?'':' disabled'}>Undo</button><button class="btn" data-redo${future.length?'':' disabled'}>Redo</button><button class="btn" data-edit>Edit as text</button><button class="btn" data-notes>${meta.notes?'Edit':'Add'} description</button><button class="btn" data-newtag>New tag</button>`:''}<button class="btn" data-export>Export</button><button class="btn" data-clone>${own?'Make a copy':'Copy to my decks'}</button>${!own?'':dropping?'<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>':'<button class="btn" data-askdrop>Delete</button>'}</div>${about}`;
@@ -1204,7 +1235,7 @@ const changerMark=name=>facts?.get(name)?.extra.changer&&isCommander(seen.v,seen
 
 // The recommendations stay as they are while cards are added, so that nothing moves under the pointer.
 let recs=null,recsMade=null,recShown={},recMost=store.get('recmost',''),recNoGc=store.get('recnogc',false);
-const recKey=()=>[seen.key,seen.meta.code,rules.identity(seen.v.rows),cur,on].join();
+const recKey=()=>[seen.key,seen.meta.code,rules.identity(seen.v.rows),cur,on,usingLow].join();
 async function drawRecs(){
   const box=$('drecs'),say=t=>{box.innerHTML=`<p class="empty">${t}</p>`};
   if(!rules)return say(factsFailed?'The recommendations did not load. Reload the page to try again.':'Loading recommendations');
@@ -1236,7 +1267,7 @@ function drawPicks(){
   const typed=seen.v.rows.some(r=>r.card.types);    // data from an older build has no types
   return pick('deckview','View',Object.entries(VIEWS),deckView)+
     pick('deckgroup','Group by',[...typed?[['type','Card type']]:[],['tag','Custom tag'],['mv','Mana value'],['color','Color'],['','Nothing']],deckGroup)+
-    pick('deckby','Sort by',sorts(),deckBy())+(deckSort.by?pick('deckdir','Order',[['asc','Ascending'],['desc','Descending']],deckSort.dir):'')+currencyPick()+shopPick();
+    pick('deckby','Sort by',sorts(),deckBy())+(deckSort.by?pick('deckdir','Order',[['asc','Ascending'],['desc','Descending']],deckSort.dir):'')+currencyPick()+shopPick()+dealPick();
 }
 // The amounts shown in the row, so four copies count as four.
 function sortRows(rows){
@@ -1289,12 +1320,12 @@ function drawCards(){
 }
 // The prices view: what the deck costs at each shop, and every card's price there.
 function priceTable(groups,{own,act,heading,zone,wrong,drag,step}){
-  const{v}=seen,by=deckBy(),{dir}=deckSort,shops=SHOPS.map((s,i)=>[...s,i]).filter(([,,,i])=>on[i]);
+  const{v}=seen,by=deckBy(),{dir}=deckSort,shops=SHOPS.map(([k,n,c],i)=>[k,usingLow&&!i?n+' listing':n,c,i]).filter(([,,,i])=>on[i]);
   const head=(k,n)=>`<th${k===by?` aria-sort="${dir==='asc'?'ascending':'descending'}"`:''}><button class="by" data-deckby="${k}" data-key="by${k}">${n}</button></th>`;
-  const cell=(r,i)=>{const c=r.at[i],p=c?.v[i];return`<td data-l="${SHOPS[i][1]}" class="${c?p===r.card.lo?'low':'':'none'}">${c?`<button class="pv" data-open="${esc(c.id)}" title="${esc(version(c))}">${money(p*r.qty)}</button>${r.qty>1?`<span class="sub">${money(p)} each</span>`:''}`:'–'}</td>`};
+  const cell=(r,i)=>{const c=r.at[i],p=c?.v[i];return`<td data-l="${usingLow&&!i?'Cardmarket listing':SHOPS[i][1]}" class="${c&&!r.free?p===r.card.lo?'low':'':'none'}">${c?`<button class="pv" data-open="${esc(c.id)}" title="${esc(version(c))}">${money(p*r.qty)}</button>${r.qty>1?`<span class="sub">${money(p)} each</span>`:''}`:'–'}</td>`};
   const row=(r,g)=>`<tr${drag(r,g)}${wrong(r)?' class="wrong"':''}><td>${own?`<span class="qty">${step(r,g,r.qty-1,r.qty>1?'−':'×')}<span>${r.qty}</span>${step(r,g,r.qty+1,'+')}</span>`:`${r.qty} × `}<button class="open" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span>
-<span class="tags">${Object.entries(TYPES).filter(([k])=>r.card.types.includes(k)).map(([,[n]])=>`<span>${n}</span>`).join('')}${r.tags.map(t=>`<span class="own">${esc(t)}</span>`).join('')}</span></td>${shops.map(([,,,i])=>cell(r,i)).join('')}<td>${money(rowCost(r))}</td></tr>`;
-  return`<div class="totals">${shops.length>1?`<div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.unpriced<v.n?v.best:null)}</b><span class="sub">${v.unpriced?`without ${count(v.unpriced)} with no price`:count(v.n)}</span></div>`:''}${shops.map(([k,n,,i])=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:'all cards'}</span></div>`}).join('')}</div>
+<span class="tags">${Object.entries(TYPES).filter(([k])=>r.card.types.includes(k)).map(([,[n]])=>`<span>${n}</span>`).join('')}${r.tags.map(t=>`<span class="own">${esc(t)}</span>`).join('')}</span></td>${shops.map(([,,,i])=>cell(r,i)).join('')}<td>${r.free?'<span class="none">Left out</span>':money(rowCost(r))}</td></tr>`;
+  return`<div class="totals">${shops.length>1?`<div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.unpriced<v.n-v.free?v.best:null)}</b><span class="sub">${v.unpriced?`without ${count(v.unpriced)} with no price`:count(v.n-v.free)}</span></div>`:''}${shops.map(([k,n,,i])=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n-v.free?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:v.free?'all other cards':'all cards'}</span></div>`}).join('')}</div>
 <table class="deck"><thead><tr>${head('name','Card')}${shops.map(([k,n])=>head(k,n)).join('')}${head('best','Cheapest')}</tr></thead>${groups.map(g=>`<tbody ${zone(g)}><tr class="group"><th colspan="${shops.length+2}" scope="rowgroup">${heading(g)}</th></tr>${g.rows.map(r=>row(r,g)).join('')}</tbody>`).join('')}</table>
 <p class="sub">${shops.length>1&&v.rows.some(r=>r.any)?'For cards without a set in the list, each shop shows its own cheapest version, so the shops may show different ones. Press a price to see which. ':''}${v.rows.some(r=>r.part==='Maybeboard')?'The maybeboard is not part of the totals.':''}</p>`;
 }
@@ -1655,6 +1686,11 @@ async function cloneDeck(){
 }
 $('deckpage').onchange=e=>{
   const{id,value}=e.target,deck=openId();
+  if(id==='nobasics'||id==='cmlow'){
+    if(id==='cmlow'){cmLow=e.target.checked;store.set('cmlow',cmLow);lowsFailed=loadLows.busy=false;swapSay='';reprice()}
+    else{noBasics=e.target.checked;store.set('nobasics',noBasics);swapSay=''}
+    drawDecks();drawFound();$(id)?.focus({preventScroll:true});    // the box was drawn again
+  }
   if(id==='deckview'){deckView=value;store.set('deckview',value);drawDecks()}
   if(id==='deckgroup'){deckGroup=value;store.set('deckgroup',value);drawDecks()}
   if(id==='deckby')sortDeck(value,firstDir(value));
@@ -1845,7 +1881,7 @@ function swapRows(){
   const about=recsMade?.themes(v.rows,facts)??{weights:{},tribes:{}},known=new Map(),price=n=>{if(!known.has(n))known.set(n,lowest(n));return known.get(n)};
   // A card that also fits what the deck is about goes up a little.
   const bonus=(n,i)=>1+Math.min(.25,.05*[...i.extra.does??''].reduce((t,k)=>t+(about.weights[k]??0),0)+(Object.keys(about.tribes).some(k=>i.type.includes(k)||i.extra.names?.includes(k))?.12:0));
-  return v.rows.filter(r=>r.info&&r.card.lo<Infinity&&(r.part==='Main deck'||r.part==='Sideboard'||r.part==='Companion'||r.part==='Commander')).map(r=>{
+  return v.rows.filter(r=>r.info&&rowCost(r)!=null&&(r.part==='Main deck'||r.part==='Sideboard'||r.part==='Companion'||r.part==='Commander')).map(r=>{
     const now=r.card.lo,name=oneName(r.name),low=price(name),options=[];
     if(low<now*.9)options.push({name,same:true,card:printings({name,fin:'',set:'',num:''}).found.reduce(cheaper),like:100,price:low,saves:now-low});
     // A commander is what the deck is built around, so only a cheaper version is suggested for it.
@@ -2572,7 +2608,7 @@ const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)r
   const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|collection|scan|join-\w+-\w+|budget(-.+)?)$/.test(location.hash)?location.hash:'';
   let opened=false;
   if(to!==place){place=to;boxShown=100;leaveDeck();leaveGames();leaveCollection();resetFinder();resetBudget();found=null;foundProblem='';scrollTo(0,0);dropUntouched();opened=true}
-  showPage();openPending();
+  reprice();showPage();openPending();
   if(opened&&budgetName())$('budgetpage').scrollIntoView();
 };
 
