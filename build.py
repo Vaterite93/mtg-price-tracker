@@ -206,6 +206,29 @@ def read_box_prices(folder, boosters):
         b["cost"] = [float(p) if p and float(p) > 0 else None for p in prices]
 
 
+def read_listings(path):
+    """The cheapest copy for sale at Cardmarket, by product and finish, and the day of the file.
+
+    It can be in any condition and language. MTGJSON has only the price trend.
+    """
+    if not path.exists():
+        return {}, None
+    guide = json.loads(path.read_text(encoding="utf-8"))
+    return ({(str(r["idProduct"]), finish): r[field] for r in guide["priceGuides"]
+             for finish, field in (("n", "low"), ("f", "low-foil")) if r.get(field)},
+            guide["createdAt"][:10])
+
+
+def listing(listings, product, finish, now, rates):
+    """A card's cheapest listing at Cardmarket, or None when the shops' prices show it to be a mistake."""
+    # An etched card is a product of its own, which can have its price as either finish.
+    price = next((p for f in ("fn" if finish == "e" else finish) if (p := listings.get((product, f)))), None)
+    usual = [p / rates[c] for p, (_, _, c) in zip(now, SHOPS) if p]
+    if price and min(usual) >= WRONG_MIN_USD and price / rates["EUR"] * WRONG_SHOP < min(usual):
+        return None
+    return price
+
+
 def read_rates(path):
     """Units of each currency per US dollar, from the ECB's euro rates."""
     per_eur = {"EUR": 1.0}
@@ -494,6 +517,7 @@ def read_cards(path, wanted, released, kinds):
                     "name": c["name"], "set": c["setCode"], "number": c.get("number", ""),
                     "rarity": c.get("rarity", ""), "urls": c.get("purchaseUrls") or {},
                     "scryfall": (c.get("identifiers") or {}).get("scryfallId", ""),
+                    "cardmarket": (c.get("identifiers") or {}).get("mcmId", ""),
                     "versions": versions(c, released.get(c["setCode"], "")),
                     "types": "".join(k for t, k in TYPES.items() if t in (c.get("types") or [])),
                     "faces": [face_text(c)], "others": c.get("otherFaceIds") or [],
@@ -756,6 +780,7 @@ def build(source, site, min_usd, sample):
     read_box_prices(source, boosters)
     print(f"{len(boosters)} sets with Play Boosters, "
           f"{sum(any(b['cost']) for b in boosters)} with a box price")
+    listings, listed_on = read_listings(source / "cardmarket-guide.json")
     print("Reading prices", flush=True)
     prices, dropped, latest = read_prices(source / "AllPrices.json.gz", rates, min_usd)
     print(f"{len(prices)} prices to match with cards", flush=True)
@@ -787,7 +812,7 @@ def build(source, site, min_usd, sample):
     shutil.rmtree(new, ignore_errors=True)
     (new / "h").mkdir(parents=True)
     compact = {"ensure_ascii": False, "separators": (",", ":")}
-    rows, older = [], {span: [] for span in SPANS}
+    rows, older, lows = [], {span: [] for span in SPANS}, []
     old_prices = zipfile.ZipFile(source / OLD_PRICES) if (source / OLD_PRICES).exists() else None
     old_names = set(old_prices.namelist()) if old_prices else set()
     for name, keys in itertools.groupby(sorted(items), key=lambda k: k[:3]):
@@ -812,6 +837,7 @@ def build(source, site, min_usd, sample):
                          [change(shops.get(s, {}), latest, 7) for s, _, _ in SHOPS],
                          [change(shops.get(s, {}), latest, 30) for s, _, _ in SHOPS], special, far[90],
                          c["types"]])
+            lows.append(listing(listings, c["cardmarket"], finish, now, rates))
             for span in SPANS:
                 older[span].append(far[span])
             days = thin(shops, latest, rates)
@@ -836,6 +862,12 @@ def build(source, site, min_usd, sample):
     }, **compact), encoding="utf-8")
     # In the same order as "cards", and apart from them because most visits don't need it.
     (new / "older.json").write_text(json.dumps(older, **compact), encoding="utf-8")
+    # Also in that order. Without today's file from Cardmarket, the website says that it has no listings.
+    print(f"  {sum(p is not None for p in lows)} cheapest listings at Cardmarket")
+    if any(lows):
+        (new / "listings.json").write_text(json.dumps({
+            "date": listed_on, "prices": (EPOCH + dt.timedelta(latest)).isoformat(), "low": lows,
+        }, **compact), encoding="utf-8")
     # Only the deck pages need this. Cards share few combinations of formats, so those are numbered.
     listed = {r[1] for r in rows}
     legal = sorted({f[4] for n, f in facts.items() if n in listed})
