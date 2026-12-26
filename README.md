@@ -34,7 +34,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 ## Set up login
 
 1. Create a project in the Firebase console.
-2. Under Authentication, turn on Google as a sign-in method.
+2. Under Authentication, turn on Google and Email/Password as sign-in methods.
+   Leave "Email link" off, because the site doesn't use it.
 3. Create a Firestore database in production mode and publish the rules from
    `firestore.rules`.
 4. Under Authentication, Settings, Authorized domains, add `localhost` and the
@@ -167,7 +168,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   every card, because they add up to a lot but are hard to sell. The boxes can be shown for one
   shop, and pressing a set lists its cards with their prices, pull rates and share of the value. When one can't be downloaded, the box shows no price for that shop that day.
 - **Currency** conversion uses the European Central Bank's daily rate.
-- **Login** uses Google sign-in through Firebase. The watch list and decks are stored
+- **Login** goes through Firebase, with Google or with an email address and password. Firebase keeps the
+  passwords and sends the emails for confirming an address and choosing a new password; their text is under
+  Authentication, Templates in the Firebase console. The watch list and decks are stored
   in Firestore and follow the person to every device where they sign in.
 - **Profiles** without login each have their own watch list and decks. They are saved in the visitor's own
   browser, with no password, so they don't follow you to another device or browser,
