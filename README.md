@@ -85,7 +85,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   Changes over 90 days or more also skip a price 100 or more times off today's.
 - **Shops** can be ticked on and off above the card list. The list then leaves out cards
   without a price at the ticked shops, and works out the highest price, gap, change and
-  trend from those shops only. The same choice is on the Decks and Budget pages,
+  trend from those shops only. The same choice is on the Decks and Budget finder pages,
   where every lowest price comes from the ticked shops, and in the card window. Booster boxes have their own.
 - **Trend** is worked out in the browser from the average change across the ticked shops. A
   card is spiking at 10% or more over 7 days, and otherwise trending at 10% or more over
@@ -125,7 +125,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   legal cards that share it, the most played in Commander first (MTGJSON's `edhrecRank`). It is a rule
   of thumb: a card with unusual wording can be missed.
 - **Budget alternatives:** every card worth $0.50 or more gets a list of cheaper cards that do the same job. They
-  are on the Budget page, in the window of each card, and under Cheaper swaps in a deck. `alternatives.py` compares
+  are on the Budget finder page, in the window of each card, and under Cheaper swaps in a deck. `alternatives.py` compares
   what cards do (the patterns in `JOBS`), the wording of their rules text and the tags players gave them at
   [Scryfall Tagger](https://tagger.scryfall.com), where something few cards share counts for more. If the tags can't be
   downloaded, it uses the other two. A higher mana value, another card type and being little played in Commander count against a card. For lands,

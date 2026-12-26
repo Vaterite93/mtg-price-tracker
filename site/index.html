@@ -49,7 +49,7 @@ header :focus-visible{outline-color:#fff}
 <div id="sample" hidden><div class="wrap">These cards and prices are made up to show how the site works.</div></div>
 <header><div class="banner"><span class="burst"></span><span class="burst"></span><h1>Gemstone Caverns</h1></div>
 <div class="wrap">
-<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Market</a><a href="#decks" id="todecks">Decks</a><a href="#collection" id="tocoll">Collection</a><a href="#budget" id="tobudget">Budget</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
+<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Market</a><a href="#decks" id="todecks">Decks</a><a href="#collection" id="tocoll">Collection</a><a href="#budget" id="tobudget">Budget finder</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
 <input id="q" type="search" placeholder="Search cards or sets" aria-label="Search by card or set name" autocomplete="off"></div>
 <p id="lead">Loading prices</p>
 </div></header>
@@ -126,7 +126,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 <section id="deckpage" aria-label="Decks" hidden></section>
 <section id="collpage" aria-label="Collection" hidden></section>
 <section id="scanpage" aria-label="Scan cards" hidden></section>
-<section id="budgetpage" aria-label="Budget alternatives" hidden></section>
+<section id="budgetpage" aria-label="Budget finder" hidden></section>
 <section id="gamepage" aria-label="Games" hidden></section>
 <section id="boxpage" aria-label="Booster boxes" hidden></section>
 <footer>
@@ -301,7 +301,7 @@ li:hover>.steps,.steps:focus-within{opacity:1}
 .opts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.opt{display:grid;grid-template-columns:72px 1fr;gap:4px 12px;align-content:start;font-size:15px}.opt .btn{height:38px;margin-top:6px;font-size:15px}.opt.on .btn{background:var(--mat);border-color:var(--mat);color:#fff}
 .swapbar{position:sticky;bottom:0;z-index:6;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-top:18px;padding:12px 16px;border-radius:8px 8px 0 0;background:var(--ink);color:var(--bg)}.swapbar p{margin:0}.swapbar>div{display:flex;gap:8px}.swapbar button{min-height:42px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;padding:0 14px}.swapbar .go{background:var(--bg);color:var(--ink);font-weight:650}
 @media(max-width:900px){.swaps>li{grid-template-columns:1fr}}
-@media(max-width:700px){.opts{grid-template-columns:1fr;padding-left:20px}.wanted{grid-template-columns:110px 1fr;gap:16px}.budfilts label{flex:1 1 40%}.budfilts select{width:100%}.pairs a{grid-template-columns:52px 1fr 52px 1fr;gap:9px;font-size:15px}.pairs img,.pairs .noart{width:52px;height:73px}nav a{padding:0 13px}}
+@media(max-width:700px){.opts{grid-template-columns:1fr;padding-left:20px}.wanted{grid-template-columns:110px 1fr;gap:16px}.budfilts label{flex:1 1 40%}.budfilts select{width:100%}.pairs a{grid-template-columns:52px 1fr 52px 1fr;gap:9px;font-size:15px}.pairs img,.pairs .noart{width:52px;height:73px}nav a{padding:0 10px}}
 @media(max-width:700px){.alerts li{grid-template-columns:1fr auto}.alerts li>span{grid-column:1/-1;grid-row:2}#dnews{width:100%;flex-wrap:wrap;gap:10px}#dnews p{flex:1 1 100%}.rec ul{grid-template-columns:repeat(2,minmax(0,1fr))}#cardin .card img{max-width:170px}#dpicks label{flex:1 1 40%}#dpicks select{width:100%}.curve{gap:5px}.tcard{width:92px}#deckdlg>:is(form,h2,.field,p,textarea,.dacts){margin-inline:18px}#deckdlg>textarea{width:calc(100% - 36px)}}
 a.btn{display:inline-grid;place-items:center;color:var(--ink);text-decoration:none}:is(#collpage,#scanpage) .main{background:var(--mat);border-color:var(--mat);color:#fff}
 :is(#collpage,#scanpage) .bad{color:var(--down);font-weight:600}.note.calm{border-color:var(--up)}.note.calm .btn{margin-left:8px}
