@@ -328,7 +328,7 @@ dialog::backdrop{background:rgb(30 5 12/.6)}
 #who label{flex:1 1 200px;display:grid;gap:4px;font-size:14px;color:var(--soft)}
 #who input{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
 #who .in>.btn{margin:0 8px 8px 0}#who h3{margin:24px 0 0;font-size:18px}#who .main{background:var(--mat);border-color:var(--mat);color:#fff}
-#who .bad{color:var(--down);font-weight:600}
+#who .bad{color:var(--down);font-weight:600}#who .or{margin:14px 0 0;color:var(--soft)}#who .or+form{margin-top:10px}#who form .sub,#eraseform label{flex:1 1 100%;margin:0}
 #who ul{list-style:none;margin:18px 0 0;padding:0}
 #who li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 #who li span{flex:1 1 150px;overflow-wrap:anywhere;font-weight:650}#who li .sub{font-weight:400}
@@ -399,6 +399,9 @@ let login=null,fire=null,account=null,joining=null,stopSync=null,problem='';
 let restoring=store.get('signed',false);
 // The person Google has confirmed, also while their account can't be reached. unsaved: this browser didn't keep the login.
 let signedIn=null,unsaved=false;
+// The form for signing in with an email address: 'in', 'new' or 'reset'. newName: the name of an account being made.
+let mail='in',mailed='',newName='';
+const byPassword=()=>!!signedIn?.providerData.some(p=>p.providerId==='password');
 const UNREACHED='Your account could not be reached. The site keeps trying, and you are still signed in.';
 // Whether Google's code has saved a login in this browser, which is what counts after a refresh.
 function savedLogin(){
@@ -439,10 +442,11 @@ function restore(){
 }
 // Start or stop following the signed-in person's watch list.
 function follow(f,user){
-  const left=!!account,name=user&&(user.displayName||user.email||'My profile');
+  const left=!!account,name=user&&(user.displayName||newName||user.email||'My profile');
   if(left){leaveDeck();dropGroups();leaveCollection();clearTray();$('deckpage').innerHTML=$('gamepage').innerHTML=$('collpage').innerHTML='';$('scantray')?.replaceChildren()}    // nothing of this account stays on screen
   stopSync?.();stopSync=null;account=null;signedIn=user;restoring=name||false;if(!user)unsaved=false;store.set('signed',restoring);
   if(!user){left?refreshWatch():showWatch();return Promise.resolve()}
+  showWatch();    // their name, while the account is on its way
   return new Promise(ready=>{
     const ref=f.doc(f.store,'profiles',user.uid);
     let tries=0,timer;
@@ -487,9 +491,10 @@ function lost(e){console.error(e);problem='Your saved cards and decks could not 
 function refreshWatch(){
   loadWatch();showWatch();
   if($('who').open){
-    const typed=$('pname')?.value,focused=document.activeElement===$('pname');
+    const typed=[...$('who').querySelectorAll('input')].map(i=>[i.id,i.value]),focused=document.activeElement?.id;
     drawPeople();
-    if(typed&&$('pname')){$('pname').value=typed;if(focused)$('pname').focus()}
+    for(const[id,v]of typed)if(v&&$(id))$(id).value=v;
+    if(typed.some(([id])=>id===focused))$(focused)?.focus();
   }
   if(data&&onlyWatched)list();
   drawDecks();drawMine();
@@ -552,9 +557,19 @@ const decksHere=()=>Object.keys(localDecks()).length;
 function drawAccount(){
   const extra=newWatch().length,left=decksHere();
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
-<p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)}, ${count(Object.keys(decks).length,'deck')} and your collection are on every device where you sign in.</p>${unsaved?'<p class="bad" role="alert">This browser did not save your login, so you will be signed out when the page is refreshed. Allow this site to save data in the browser settings, or leave private browsing.</p>':''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
-${removing==='account'?`<p>Delete your account on this site, with its watch list, decks and collection? Your public decks are removed too.${account.groups.length?' You also leave your playgroups, but the games you played stay there with your player name.':''}</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
+<p class="sub">Signed in${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)}, ${count(Object.keys(decks).length,'deck')} and your collection are on every device where you sign in.</p>${unsaved?'<p class="bad" role="alert">This browser did not save your login, so you will be signed out when the page is refreshed. Allow this site to save data in the browser settings, or leave private browsing.</p>':''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+${byPassword()&&!signedIn.emailVerified&&removing!=='account'?`<p class="sub" role="status">${mailed||'Your email address is not confirmed yet. Open the link in the email we sent you.'}</p>${mailed?'':'<button class="btn" data-confirm>Send the email again</button>'}`:''}
+${removing==='account'?`<p>Delete your account on this site, with its watch list, decks and collection? Your public decks are removed too.${account.groups.length?' You also leave your playgroups, but the games you played stay there with your player name.':''}</p>${byPassword()?`<form id="eraseform"><label>Your password<input id="erasepass" type="password" required autocomplete="current-password"></label><button class="btn">Delete</button><button type="button" class="btn" data-keep>Keep</button></form>`:'<button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>'}`:
 `${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}${left?`<button class="btn" data-move>Move ${count(left,'deck')} from this browser to your account</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
+}
+function mailForm(){
+  const email='<label>Email<input id="email" type="email" maxlength="254" required autocomplete="username"></label>',
+    pass=(kind,more='')=>`<label>Password<input id="pass" type="password" required autocomplete="${kind}-password"${more}></label>`,
+    to=(k,text)=>`<button type="button" class="btn" data-mail="${k}">${text}</button>`;
+  return`${mail==='in'?'':`<h3>${mail==='new'?'Create an account':'Choose a new password'}</h3>`}${mailed?`<p role="status">${mailed}</p>`:''}
+<form id="mailform">${mail==='new'?`<label>Your name<input id="myname" maxlength="40" required autocomplete="nickname"></label>${email}${pass('new',' minlength="8" aria-describedby="passhint"')}<p class="sub" id="passhint">Use at least 8 characters.</p><button class="btn main">Create account</button>${to('in','Back')}`:
+    mail==='reset'?`${email}<p class="sub">We send you a link where you can choose a new password.</p><button class="btn main">Send link</button>${to('in','Back')}`:
+    `${email}${pass('current')}<button class="btn main">Sign in</button>${to('new','Create account')}${to('reset','Forgot password')}`}</form>`;
 }
 function drawPeople(){
   if(account)return drawAccount();
@@ -562,12 +577,12 @@ function drawPeople(){
   if(signedIn)return $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(signedIn.displayName||signedIn.email||'My profile')}</h2><p class="bad" role="alert">${problem||UNREACHED}</p><button class="btn" data-out>Sign out</button></div>`;
   const has=people.list.length;
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${login?'Your profile':has?'Profiles':'Create a profile'}</h2>
-${login?`<p class="sub">Sign in to use your watch list and decks on all your devices, and to keep a collection.</p><button class="btn main" data-in>Sign in with Google</button>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+${login?`<p class="sub">Sign in to use your watch list and decks on all your devices, and to keep a collection.</p><button class="btn main" data-in>Sign in with Google</button><p class="or">or with your email</p>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}${login?mailForm():''}${login&&mail!=='in'?'</div>':`
 ${login?'<h3>Without signing in</h3>':''}
 <p class="sub">Each profile has its own watch list and decks. Profiles are saved in this browser on this device, with no password.</p>
 ${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li><span>Delete ${esc(p.name)} with its watch list of ${count(p.watch.length)} and ${count(Object.keys(p.decks??{}).length,'deck')}?</span><button class="btn" data-gone="${id}">Delete</button><button class="btn" data-keep>Keep</button></li>`:
 `<li><span>${esc(p.name)}<span class="sub">${count(p.watch.length)}${p.id===people.now?', in use':''}</span></span>${p.id===people.now?'':`<button class="btn" data-use="${id}">Use</button>`}<button class="btn" data-name="${id}" aria-label="Rename ${esc(p.name)}">Rename</button><button class="btn" data-ask="${id}" aria-label="Delete ${esc(p.name)}">Delete</button></li>`}).join('')}</ul>`:''}
-<form><label>${editing?'New name':has?'Add another profile':'Your name'}<input id="pname" maxlength="40" required autocomplete="off" value="${esc(people.list.find(p=>p.id===editing)?.name)}"></label><button class="btn">${editing?'Save name':'Create profile'}</button></form></div>`;
+<form id="nameform"><label>${editing?'New name':has?'Add another profile':'Your name'}<input id="pname" maxlength="40" required autocomplete="off" value="${esc(people.list.find(p=>p.id===editing)?.name)}"></label><button class="btn">${editing?'Save name':'Create profile'}</button></form></div>`}`;
 }
 
 function price(){
@@ -2644,7 +2659,7 @@ $('dlg').onclick=e=>{
 };
 $('dlg').addEventListener('close',()=>{chart=null;if(/^#c-/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+place)});
 function openPeople(){
-  editing=removing=null;
+  editing=removing=null;mail='in';mailed='';
   if(login&&!signedIn&&store.get('signed',false))restore();
   drawPeople();$('who').showModal();
   ($('who').querySelector('[data-in]')||(!account&&!people.list.length&&$('pname'))||$('who').querySelector('.close')).focus();
@@ -2666,6 +2681,64 @@ async function signIn(){
     drawPeople();
   }
 }
+const MAIL_PROBLEMS={
+  'invalid-credential':'That email and password do not match an account. If you signed up with Google, use the Google button.',
+  'email-already-in-use':'There is already an account with this email. Go back and sign in, with Google if you used that before.',
+  'weak-password':'Choose a longer password.','password-does-not-meet-requirements':'Choose a longer password.',
+  'invalid-email':'That is not a valid email address.','user-disabled':'This account has been turned off.',
+  'too-many-requests':'There were too many tries. Wait a few minutes and try again.',
+  'operation-not-allowed':'Signing in with email is not turned on for this site yet.',
+};
+for(const k of['wrong-password','user-not-found','invalid-login-credentials'])MAIL_PROBLEMS[k]=MAIL_PROBLEMS['invalid-credential'];
+const mailProblem=e=>{console.error(e);return MAIL_PROBLEMS[e.code?.replace('auth/','')]||'That did not work. Check your connection and try again.'};
+// Where the links in the emails lead back to.
+const back=()=>({url:location.origin+location.pathname});
+async function sendMail(){
+  const way=mail,email=$('email').value.trim(),pass=$('pass')?.value,name=$('myname')?.value.trim();
+  if(way==='new'&&!name)return;
+  $('mailform').querySelectorAll('button').forEach(b=>b.disabled=true);
+  problem=mailed='';
+  try{
+    const f=await loadFire();
+    if(way==='reset'){
+      // The same answer whether or not there is an account, so nobody can find out who has one.
+      await f.sendPasswordResetEmail(f.me,email,back()).catch(e=>{if(e.code!=='auth/user-not-found')throw e});
+      mail='in';mailed=`If ${esc(email)} has an account, a link is on its way. Look in your spam folder too.`;
+    }else{
+      if(way==='new'){
+        newName=name;
+        const{user}=await f.createUserWithEmailAndPassword(f.me,email,pass);
+        await Promise.allSettled([f.updateProfile(user,{displayName:name}),f.sendEmailVerification(user,back())]);
+      }else await f.signInWithEmailAndPassword(f.me,email,pass);
+      unsaved=!await savedLogin();
+      if(!unsaved)return $('who').close();
+    }
+  }catch(e){problem=mailProblem(e)}
+  finally{newName=''}
+  drawPeople();
+  if($('email')){
+    $('email').value=email;if($('myname'))$('myname').value=name;
+    ($('pass')||$('email')).focus();
+  }
+}
+async function confirmMail(){
+  problem='';
+  try{const f=await fire;await f.sendEmailVerification(signedIn,back());mailed=`An email is on its way to ${esc(signedIn.email)}. Look in your spam folder too.`}
+  catch(e){problem=mailProblem(e)}
+  drawPeople();
+}
+// Firebase only removes someone who signed in a moment ago, so ask for the password first.
+async function eraseMail(){
+  const pass=$('erasepass').value;
+  $('eraseform').querySelectorAll('button').forEach(b=>b.disabled=true);
+  problem='';
+  try{const f=await fire;await f.reauthenticateWithCredential(signedIn,f.EmailAuthProvider.credential(signedIn.email,pass))}
+  catch(e){
+    problem=/wrong-password|invalid-credential|invalid-login/.test(e.code)?'That is not the right password.':mailProblem(e);
+    drawPeople();$('erasepass')?.focus();return;
+  }
+  return erase();
+}
 async function erase(){
   const f=await fire,user=f.me.currentUser,ref=account.ref,shared=account.decks;
   try{
@@ -2683,6 +2756,8 @@ $('who').onclick=e=>{
   if(e.target===$('who')||e.target.closest('.close'))return $('who').close();
   const d=e.target.closest('button')?.dataset;if(!d)return;
   if('in' in d)return signIn();
+  if(d.mail){const email=$('email').value;mail=d.mail;problem=mailed='';drawPeople();$('email').value=email;($('myname')||$('email')).focus();return}
+  if('confirm' in d)return confirmMail();
   if('out' in d){fire.then(f=>f.signOut(f.me));return $('who').close()}
   if('erase' in d)return erase();
   if('bring' in d)return fire.then(f=>f.updateDoc(account.ref,{watch:f.arrayUnion(...newWatch())})).catch(lost);
@@ -2690,11 +2765,13 @@ $('who').onclick=e=>{
   if(d.use){usePerson(d.use);$('who').close()}
   else if(d.name){editing=d.name;removing=null;drawPeople();$('pname').select()}
   else if(d.ask){removing=d.ask;editing=null;drawPeople();$('who').querySelector('[data-keep]').focus()}
-  else if('keep' in d){removing=null;drawPeople()}
+  else if('keep' in d){removing=null;problem='';drawPeople()}
   else if(d.gone){people.list=people.list.filter(p=>p.id!==d.gone);removing=null;usePerson(people.now===d.gone?null:people.now);drawPeople()}
 };
 $('who').onsubmit=e=>{
   e.preventDefault();
+  if(e.target.id==='mailform')return void sendMail();
+  if(e.target.id==='eraseform')return void eraseMail();
   const name=$('pname').value.trim();if(!name)return;
   if(editing){people.list.find(p=>p.id===editing).name=name;editing=null;store.set('profiles',people);showWatch();drawPeople();return}
   // The first profile takes over the cards and decks saved before there were profiles.
