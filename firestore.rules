@@ -6,26 +6,46 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
-    // Copies of the decks that people have made public. Anyone can read them,
-    // and only the person who made one can change or remove it.
+    // Copies of the decks that people have made public. Anyone can read them, and only the person who
+    // made one can change or remove it. Who that is stands in "sharers", which only they can read.
+    // Decks from before December 2026 have the owner in the copy itself until that person visits again.
     match /shared/{deck} {
+      function note() { return /databases/$(database)/documents/sharers/$(deck); }
       function mine() {
-        return request.auth != null && resource.data.owner == request.auth.uid;
+        return request.auth != null
+          && (resource.data.get('owner', null) == request.auth.uid || get(note()).data.owner == request.auth.uid);
+      }
+      function noted() {
+        let d = request.resource.data;
+        return 'owner' in d ? d.owner == request.auth.uid : getAfter(note()).data.owner == request.auth.uid;
       }
       function valid() {
         let d = request.resource.data;
-        return request.auth != null && d.owner == request.auth.uid
-          && d.keys().hasAll(['owner', 'name', 'text', 'at'])
+        return request.auth != null && noted()
+          && d.keys().hasAll(['name', 'text', 'at'])
           && d.keys().hasOnly(['owner', 'name', 'text', 'at'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 60
           && d.text is string && d.text.size() > 0 && d.text.size() <= 20000
           && d.at == request.time;
       }
+      function onlyHidesOwner() {
+        return !('owner' in request.resource.data) && noted()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner']);
+      }
       allow get: if true;
       allow list: if request.query.limit <= 50;
       allow create: if valid();
-      allow update: if mine() && valid();
+      allow update: if mine() && (valid() || onlyHidesOwner());
       allow delete: if resource == null || mine();
+    }
+    match /sharers/{deck} {
+      function copy() { return /databases/$(database)/documents/shared/$(deck); }
+      function me() { return request.auth != null && request.resource.data.keys().hasOnly(['owner']) && request.resource.data.owner == request.auth.uid; }
+      allow get: if resource == null || request.auth != null && resource.data.owner == request.auth.uid;
+      // Nobody can claim a deck that someone else has already made public.
+      allow create: if me() && (!exists(copy()) || get(copy()).data.get('owner', null) == request.auth.uid);
+      allow update: if me() && resource.data.owner == request.auth.uid;
+      allow delete: if resource == null || request.auth != null && resource.data.owner == request.auth.uid && !existsAfter(copy());
     }
 
     // A playgroup is a group of friends who save the games they play together. Only its members can
