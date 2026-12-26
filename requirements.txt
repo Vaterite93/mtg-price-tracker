@@ -1,2 +1,4 @@
 ijson>=3.3
 numpy
+pillow
+requests
