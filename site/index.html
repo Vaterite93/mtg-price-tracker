@@ -455,7 +455,8 @@ function follow(f,user){
         return;
       }
       tries=0;
-      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{},groups:snap.data().groups??[],cards:snap.data().cards??{}};
+      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{},groups:snap.data().groups??[],cards:snap.data().cards??{},hidden:!!snap.data().hidden};
+      if(!account.hidden&&!snap.metadata.fromCache)hideOwner(f);
       problem='';refreshWatch();ready();
     },e=>{
       // Being refused once is no reason to sign the person out: listening stops, so start again a little later.
@@ -466,6 +467,21 @@ function follow(f,user){
     let stop=listen();
     stopSync=()=>{clearTimeout(timer);stop()};
   });
+}
+// Public decks used to carry their owner's user id where everyone could read it. This moves it to "sharers",
+// once for each account. The time stays the same, so the decks keep their place in the list.
+let hiding='';
+async function hideOwner(f){
+  const{uid,ref,decks}=account;
+  if(hiding===uid)return;
+  hiding=uid;
+  try{
+    for(const id of Object.values(decks).map(d=>d.share).filter(Boolean))await f.runTransaction(f.store,async t=>{
+      const copy=f.doc(f.store,'shared',id),old=(await t.get(copy)).data();
+      if(old?.owner===uid)t.set(f.doc(f.store,'sharers',id),{owner:uid}).update(copy,{owner:f.deleteField()});
+    });
+    await f.updateDoc(ref,{hidden:true});
+  }catch(e){console.error(e)}    // tried again at the next visit
 }
 function lost(e){console.error(e);problem='Your saved cards and decks could not be reached, so the last change may not be saved. Try again in a moment.';if($('who').open)drawPeople();else openPeople()}
 function refreshWatch(){
@@ -894,8 +910,12 @@ async function saveDeck(id,deck,failed=lost){
     // A public deck has a copy that anyone can read, under the id in "share". Both change together.
     const f=await fire,all=f.writeBatch(f.store),copy=id=>f.doc(f.store,'shared',id);
     all.update(account.ref,{['decks.'+id]:deck??f.deleteField()});
-    if(was&&was!==deck?.share)all.delete(copy(was));
-    if(deck?.share)all.set(copy(deck.share),{owner:account.uid,name:deck.name,text:deck.text,at:f.serverTimestamp()});
+    // Whose it is stands in "sharers", which nobody else can read.
+    if(was&&was!==deck?.share){all.delete(copy(was));all.delete(f.doc(f.store,'sharers',was))}
+    if(deck?.share){
+      if(was!==deck.share||!account.hidden)all.set(f.doc(f.store,'sharers',deck.share),{owner:account.uid});
+      all.set(copy(deck.share),{name:deck.name,text:deck.text,at:f.serverTimestamp()});
+    }
     all.commit().catch(failed);
     return;
   }
@@ -2616,7 +2636,7 @@ async function erase(){
     for(const id of account.groups)await leaveGroup(id);
     stopSync?.();stopSync=null;
     const all=f.writeBatch(f.store);
-    for(const{share}of Object.values(shared))if(share)all.delete(f.doc(f.store,'shared',share));
+    for(const{share}of Object.values(shared))if(share){all.delete(f.doc(f.store,'shared',share));all.delete(f.doc(f.store,'sharers',share))}
     all.delete(ref);
     await all.commit();
     await f.deleteUser(user).catch(()=>f.signOut(f.me));    // Google may want a fresh login to remove the user itself

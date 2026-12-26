@@ -60,6 +60,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `scan_data.py` | Makes the fingerprints of all card pictures that the scanner compares with |
 | `site/login-config.js` | Which Firebase project handles login |
 | `firestore.rules` | Who can read and change saved watch lists, decks and games |
+| `secure.py` | Makes browsers refuse code that isn't the site's own, when the site is published |
+| `requirements.lock` | The exact packages that the daily update installs |
 | `make_sample.py` | Writes made-up data for testing |
 | `.github/workflows/update.yml` | Runs the daily update and publishes the site |
 
@@ -137,7 +139,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 - **Who can see a deck:** decks in an account are private unless their owner makes them
   public, which `firestore.rules` enforces. A public deck has a copy in the `shared`
   collection that anyone can view, on the Public decks page or by its link, without the
-  owner's name. Making it private or deleting it removes the copy. To take down someone
+  owner's name. Whose it is stands in the `sharers` collection, which only the owner can read. Making it private or deleting it removes the copy. To take down someone
   else's public deck, delete its document from `shared` in the Firebase console. Decks
   made without signing in are saved in that browser, where anyone using it can see them.
 - **Games:** people who are signed in form a playgroup, which friends join with an invite link. Any member
@@ -165,6 +167,11 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 - **Profiles** without login each have their own watch list and decks. They are saved in the visitor's own
   browser, with no password, so they don't follow you to another device or browser,
   and clearing the browser's site data deletes them.
+
+- **Safety net:** `secure.py` adds a Content-Security-Policy to the published page. When the site needs a new outside
+  address, add it to `POLICY` there, or browsers will block it. The local copy has no policy.
+- **Packages:** the daily update installs exactly what `requirements.lock` lists. To update them, run
+  `uv pip compile requirements.txt --universal --python-version 3.13 --generate-hashes -o requirements.lock`.
 
 ## What the prices mean
 
