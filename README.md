@@ -55,6 +55,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `site/alternatives.js` | Picks cheaper cards by price, format and colors |
 | `site/combos.js` | Finds the combos in a deck |
 | `site/games.js` | Works out the win rates |
+| `site/collection.js` | Reads and writes collection files, and adds up what a collection is worth |
+| `site/scanner.js` | Finds the card in a photo and which card it is; `scan-worker.js` runs it beside the page |
+| `scan_data.py` | Makes the fingerprints of all card pictures that the scanner compares with |
 | `site/login-config.js` | Which Firebase project handles login |
 | `firestore.rules` | Who can read and change saved watch lists, decks and games |
 | `make_sample.py` | Writes made-up data for testing |
@@ -170,3 +173,13 @@ Card Kingdom is its retail price in USD. They are updated daily, not live.
 
 Before you make money from the site, check the terms of MTGJSON, the three shops
 and the Wizards of the Coast Fan Content Policy.
+- **Collection:** people who are signed in can keep track of the cards they own, on the Collection page. It is saved as
+  `cards` in `profiles/{user id}`, which `firestore.rules` lets nobody else read, so the rules didn't change. Like all saved
+  data, whoever runs the Firebase project can see it in the console. It holds 10,000 different cards, because a Firestore
+  document has a size limit. Lists and CSV files from Moxfield, ManaBox, Archidekt and Deckbox can be imported.
+- **Card scanner:** `build.py` fetches Scryfall's small picture of every card and `scan_data.py` shrinks each to a fingerprint
+  of 256 bits, in `data/scan.bin`. The browser looks for the card's edges in the camera picture, makes the same fingerprint
+  and picks the nearest. Pictures never leave the device. Each build keeps the fingerprints it has and only fetches new cards,
+  and cards from the last 30 days again. If how a fingerprint is made changes, it has to change in both files, and the
+  old `scan.bin` must not be reused. Printings with the same picture look alike to the scanner, so the visitor picks
+  the version, and foil is a tick box. The camera needs an `https` address, or `localhost`.

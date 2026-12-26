@@ -49,7 +49,7 @@ header :focus-visible{outline-color:#fff}
 <div id="sample" hidden><div class="wrap">These cards and prices are made up to show how the site works.</div></div>
 <header><div class="banner"><span class="burst"></span><span class="burst"></span><h1>Gemstone Caverns</h1></div>
 <div class="wrap">
-<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#budget" id="tobudget">Budget</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
+<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Cards</a><a href="#decks" id="todecks">Decks</a><a href="#collection" id="tocoll">Collection</a><a href="#budget" id="tobudget">Budget</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
 <input id="q" type="search" placeholder="Search cards or sets" aria-label="Search by card or set name" autocomplete="off"></div>
 <p id="lead">Loading prices</p>
 </div></header>
@@ -63,8 +63,8 @@ header :focus-visible{outline-color:#fff}
 .ticks{display:flex;flex-wrap:wrap;column-gap:18px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px}
 .filters .ticks label{display:flex;align-items:center;gap:8px;min-height:42px;font-size:16px;color:var(--ink);cursor:pointer}
 .pickshops{border:0;margin:0;padding:0}.pickshops legend{padding:0;margin-bottom:4px;font-size:14px;color:var(--soft)}
-:is(#deckpage,#budgetpage) .pickshops .ticks label{display:flex;flex:none;align-items:center;gap:8px;min-height:42px;font-size:16px;color:var(--ink);cursor:pointer}
-#deckpage .pickshops input,#budgetpage .pickshops input{width:18px;height:18px;margin:0;padding:0}
+:is(#deckpage,#budgetpage,#collpage) .pickshops .ticks label{display:flex;flex:none;align-items:center;gap:8px;min-height:42px;font-size:16px;color:var(--ink);cursor:pointer}
+#deckpage .pickshops input,#budgetpage .pickshops input,#collpage .pickshops input{width:18px;height:18px;margin:0;padding:0}
 .ticks input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:inherit}.ticks label:has(:disabled){cursor:not-allowed}
 .btn[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}
 #count{margin:0 0 8px;color:var(--soft);font-size:15px}
@@ -117,12 +117,15 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 <label><span id="minlabel">Worth at least</span><input id="min" type="number" min="0" step="1" inputmode="decimal"></label>
 <label>Currency<select id="cur"><option>USD</option><option>EUR</option><option>DKK</option></select></label>
 <button class="btn" id="watched" aria-pressed="false">Watch list</button>
+<a class="btn" href="#scan">Scan a card</a>
 </div>
 <p id="count" role="status"></p>
 <table id="prices"><thead><tr><th><span hidden>Watch</span></th><th><button class="by" data-by="name">Card</button></th><th><button class="by" data-by="cm">Cardmarket</button></th><th><button class="by" data-by="tcg">TCGplayer</button></th><th><button class="by" data-by="ck">Card Kingdom</button></th><th><button class="by" data-by="gap">Gap</button></th><th><button class="by" data-by="chg">7 days</button></th><th><button class="by" data-by="trend">Trend</button></th></tr></thead><tbody id="list"></tbody></table>
 <button class="btn more" id="more" hidden>Show 100 more</button>
 </section>
 <section id="deckpage" aria-label="Decks" hidden></section>
+<section id="collpage" aria-label="Collection" hidden></section>
+<section id="scanpage" aria-label="Scan cards" hidden></section>
 <section id="budgetpage" aria-label="Budget alternatives" hidden></section>
 <section id="gamepage" aria-label="Games" hidden></section>
 <section id="boxpage" aria-label="Booster boxes" hidden></section>
@@ -134,11 +137,11 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 </main>
 
 <style>
-:is(#deckpage,#boxpage,#gamepage,#budgetpage){padding-block:24px 8px}:is(#deckpage,#boxpage,#gamepage,#budgetpage) h2{font-size:32px;overflow-wrap:anywhere}:is(#deckpage,#boxpage,#gamepage,#budgetpage) h3{font-size:18px;margin:28px 0 4px}
+:is(#deckpage,#boxpage,#gamepage,#budgetpage,#collpage,#scanpage){padding-block:24px 8px}:is(#deckpage,#boxpage,#gamepage,#budgetpage,#collpage,#scanpage) h2{font-size:32px;overflow-wrap:anywhere}:is(#deckpage,#boxpage,#gamepage,#budgetpage,#collpage,#scanpage) h3{font-size:18px;margin:28px 0 4px}
 .bar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;justify-content:space-between}
 .bar>div{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
-:is(#deckpage,#boxpage,#gamepage,#budgetpage) label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
-:is(#deckpage,#boxpage,#gamepage,#budgetpage) :is(input,select,textarea){border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;height:44px}
+:is(#deckpage,#boxpage,#gamepage,#budgetpage,#collpage,#scanpage) label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+:is(#deckpage,#boxpage,#gamepage,#budgetpage,#collpage,#scanpage) :is(input,select,textarea){border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;height:44px}
 #deckpage .main,#gamepage .main{background:var(--mat);border-color:var(--mat);color:#fff}
 .tabs{display:flex;gap:20px;margin-bottom:18px;border-bottom:1px solid var(--line)}
 .tabs a{padding:10px 0;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}.tabs a:hover{color:var(--ink)}
@@ -300,6 +303,17 @@ li:hover>.steps,.steps:focus-within{opacity:1}
 @media(max-width:900px){.swaps>li{grid-template-columns:1fr}}
 @media(max-width:700px){.opts{grid-template-columns:1fr;padding-left:20px}.wanted{grid-template-columns:110px 1fr;gap:16px}.budfilts label{flex:1 1 40%}.budfilts select{width:100%}.pairs a{grid-template-columns:52px 1fr 52px 1fr;gap:9px;font-size:15px}.pairs img,.pairs .noart{width:52px;height:73px}nav a{padding:0 13px}}
 @media(max-width:700px){.alerts li{grid-template-columns:1fr auto}.alerts li>span{grid-column:1/-1;grid-row:2}#dnews{width:100%;flex-wrap:wrap;gap:10px}#dnews p{flex:1 1 100%}.rec ul{grid-template-columns:repeat(2,minmax(0,1fr))}#cardin .card img{max-width:170px}#dpicks label{flex:1 1 40%}#dpicks select{width:100%}.curve{gap:5px}.tcard{width:92px}#deckdlg>:is(form,h2,.field,p,textarea,.dacts){margin-inline:18px}#deckdlg>textarea{width:calc(100% - 36px)}}
+a.btn{display:inline-grid;place-items:center;color:var(--ink);text-decoration:none}:is(#collpage,#scanpage) .main{background:var(--mat);border-color:var(--mat);color:#fff}
+:is(#collpage,#scanpage) .bad{color:var(--down);font-weight:600}.note.calm{border-color:var(--up)}.note.calm .btn{margin-left:8px}
+:is(#collpage,#scanpage) label.filebtn{position:relative;display:inline-grid;place-items:center;color:var(--ink);font-size:16px;cursor:pointer;overflow:hidden}:is(#collpage,#scanpage) .filebtn input{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}.filebtn:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+#collform{display:grid;gap:12px;max-width:640px;margin:18px 0}#collpage textarea{width:100%;height:200px;padding:12px;line-height:1.5;resize:vertical}
+.mine{list-style:none;margin:8px 0 0;padding:0}.mine li{display:grid;grid-template-columns:52px 1fr auto 190px;gap:6px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.mine img,.mine .noart{display:block;width:52px;height:73px;border-radius:3px;background:var(--line)}.mine .pv{font-weight:650;font-size:17px;text-align:left;overflow-wrap:anywhere}.mine .cash{text-align:right}.mine .qty{margin:0}.mine select{width:100%;max-width:420px}
+.scancols{display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:20px 40px;align-items:start;margin-top:16px}.scancols h3{margin-top:0!important}
+#scanstage{position:relative;aspect-ratio:3/4;max-height:70dvh;margin-inline:auto;overflow:hidden;border-radius:8px;background:#24262d;color:#fff}#scanstage :is(video,svg){position:absolute;inset:0;width:100%;height:100%}#scanstage video{object-fit:cover}
+#scanframe{fill:none;stroke:#ffffffb0;stroke-width:3;stroke-dasharray:14 10}#scanhit{fill:#5fce9433;stroke:#5fce94;stroke-width:5;stroke-linejoin:round}#scanhint{position:absolute;inset:auto 0 50%;margin:0;text-align:center}.live #scanhint{display:none}
+#scansay{min-height:1.5em;margin:12px 0;font-weight:600}#scanpage .tick{display:flex;gap:8px;align-items:center;min-height:44px;font-size:16px;color:var(--ink);cursor:pointer}#scanpage .tick input{width:18px;height:18px;margin:0;padding:0;accent-color:var(--accent)}
+@media(max-width:800px){.scancols{grid-template-columns:1fr}#collpage .bar>div>*{flex:1 1 auto}.mine li{grid-template-columns:52px 1fr auto}.mine li>:first-child{grid-area:1/1}.mine li>div:nth-child(2){grid-area:1/2}.mine .cash{grid-area:1/3}.mine .qty{grid-area:2/2;justify-self:start}#colllist .cash .sub{white-space:nowrap}.mine .qty button{width:40px;height:40px}}
 dialog{width:min(960px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgb(30 5 12/.6)}
 .card{display:grid;grid-template-columns:240px 1fr;gap:28px;padding:28px}
@@ -318,7 +332,7 @@ dialog::backdrop{background:rgb(30 5 12/.6)}
 #who ul{list-style:none;margin:18px 0 0;padding:0}
 #who li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 #who li span{flex:1 1 150px;overflow-wrap:anywhere;font-weight:650}#who li .sub{font-weight:400}
-#dstar{margin-top:14px}
+#dmine{align-items:center}#dlg .dacts{margin-top:14px}#dmine{display:flex;gap:10px}#dmine .qty button{height:42px;width:42px}#dmine .qty{margin:0}
 .shops{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0}
 .shops div{border-top:4px solid var(--c);padding-top:8px}
 .shops b{display:block;font-size:24px;font-stretch:88%}
@@ -426,7 +440,7 @@ function restore(){
 // Start or stop following the signed-in person's watch list.
 function follow(f,user){
   const left=!!account,name=user&&(user.displayName||user.email||'My profile');
-  if(left){leaveDeck();dropGroups();$('deckpage').innerHTML=$('gamepage').innerHTML=''}    // nothing of this account stays on screen
+  if(left){leaveDeck();dropGroups();leaveCollection();clearTray();$('deckpage').innerHTML=$('gamepage').innerHTML=$('collpage').innerHTML='';$('scantray')?.replaceChildren()}    // nothing of this account stays on screen
   stopSync?.();stopSync=null;account=null;signedIn=user;restoring=name||false;if(!user)unsaved=false;store.set('signed',restoring);
   if(!user){left?refreshWatch():showWatch();return Promise.resolve()}
   return new Promise(ready=>{
@@ -441,7 +455,7 @@ function follow(f,user){
         return;
       }
       tries=0;
-      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{},groups:snap.data().groups??[]};
+      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{},groups:snap.data().groups??[],cards:snap.data().cards??{}};
       problem='';refreshWatch();ready();
     },e=>{
       // Being refused once is no reason to sign the person out: listening stops, so start again a little later.
@@ -462,7 +476,7 @@ function refreshWatch(){
     if(typed&&$('pname')){$('pname').value=typed;if(focused)$('pname').focus()}
   }
   if(data&&onlyWatched)list();
-  drawDecks();
+  drawDecks();drawMine();
 }
 const localWatch=()=>person()?.watch??store.get('watch',[]);
 const localDecks=()=>person()?person().decks??{}:store.get('decks',{});
@@ -522,8 +536,8 @@ const decksHere=()=>Object.keys(localDecks()).length;
 function drawAccount(){
   const extra=newWatch().length,left=decksHere();
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
-<p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)} and ${count(Object.keys(decks).length,'deck')} are on every device where you sign in.</p>${unsaved?'<p class="bad" role="alert">This browser did not save your login, so you will be signed out when the page is refreshed. Allow this site to save data in the browser settings, or leave private browsing.</p>':''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
-${removing==='account'?`<p>Delete your account on this site, with its watch list and decks? Your public decks are removed too.${account.groups.length?' You also leave your playgroups, but the games you played stay there with your player name.':''}</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
+<p class="sub">Signed in with Google${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)}, ${count(Object.keys(decks).length,'deck')} and your collection are on every device where you sign in.</p>${unsaved?'<p class="bad" role="alert">This browser did not save your login, so you will be signed out when the page is refreshed. Allow this site to save data in the browser settings, or leave private browsing.</p>':''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+${removing==='account'?`<p>Delete your account on this site, with its watch list, decks and collection? Your public decks are removed too.${account.groups.length?' You also leave your playgroups, but the games you played stay there with your player name.':''}</p><button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>`:
 `${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}${left?`<button class="btn" data-move>Move ${count(left,'deck')} from this browser to your account</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
 }
 function drawPeople(){
@@ -532,7 +546,7 @@ function drawPeople(){
   if(signedIn)return $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(signedIn.displayName||signedIn.email||'My profile')}</h2><p class="bad" role="alert">${problem||UNREACHED}</p><button class="btn" data-out>Sign out</button></div>`;
   const has=people.list.length;
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${login?'Your profile':has?'Profiles':'Create a profile'}</h2>
-${login?`<p class="sub">Sign in to use your watch list and decks on all your devices.</p><button class="btn main" data-in>Sign in with Google</button>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+${login?`<p class="sub">Sign in to use your watch list and decks on all your devices, and to keep a collection.</p><button class="btn main" data-in>Sign in with Google</button>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
 ${login?'<h3>Without signing in</h3>':''}
 <p class="sub">Each profile has its own watch list and decks. Profiles are saved in this browser on this device, with no password.</p>
 ${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li><span>Delete ${esc(p.name)} with its watch list of ${count(p.watch.length)} and ${count(Object.keys(p.decks??{}).length,'deck')}?</span><button class="btn" data-gone="${id}">Delete</button><button class="btn" data-keep>Keep</button></li>`:
@@ -632,7 +646,7 @@ async function open(id){
   if(!c){if(dlg.open)dlg.close();return}
   const img=/^[0-9a-f-]{36}$/.test(c.sf)?`<div><img alt="${esc(c.name)}" src="https://cards.scryfall.io/normal/front/${c.sf[0]}/${c.sf[1]}/${c.sf}.jpg"></div>`:'';
   dlg.innerHTML=`<button class="close" aria-label="Close">×</button><div class="card ${img?'':'noimg'}">${img}<div><h2 id="dname">${esc(c.name)}</h2><span class="sub">${esc(c.setName)} #${esc(c.num)}, ${[...verNames(c),FIN[c.fin]].join(', ').toLowerCase()}${c.rar?', '+esc(c.rar):''}</span>
-<button class="btn" id="dstar" data-star="${esc(c.id)}"></button>
+<div class="dacts"><button class="btn" id="dstar" data-star="${esc(c.id)}"></button><div id="dmine"></div></div>
 <div class="oracle" id="dtext"><p class="sub">Loading card text</p></div>
 <div class="shops">${SHOPS.map(([k,n],i)=>inCard(i)?`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b><span id="u-${k}"></span></div>`:'').join('')}</div>
 <div class="ranges">${[30,90,180,365,730,1095].map(r=>[r,SPAN[r]]).map(([r,n])=>`<button class="btn" data-range="${r}" aria-pressed="${r===range}">${n}</button>`).join('')}</div>
@@ -640,7 +654,7 @@ async function open(id){
   dlg.querySelector('img')?.addEventListener('error',e=>{e.target.parentNode.remove();dlg.querySelector('.card').classList.add('noimg');draw()});
   showWatch();
   if(!dlg.open)dlg.showModal();
-  chart=null;nearCard=c;drawNear();
+  chart=null;nearCard=c;drawNear();drawMine();
   try{
     const h=(await getHistory(id.slice(0,3)))[id];
     if(location.hash.slice(3)!==id)return;
@@ -942,10 +956,10 @@ ${foundProblem?`<p class="bad" role="alert">${foundProblem}</p>`:''}${found?.len
   else box.innerHTML=`<a class="back" href="#publicdecks">All public decks</a>${say(foundProblem||'Loading deck')}`;
 }
 function showPage(){
-  const box=/^#box/.test(place),game=onGames(),budget=onBudget(),deck=!!place&&!box&&!game&&!budget;
-  $('deckpage').hidden=!deck;$('budgetpage').hidden=!budget;$('gamepage').hidden=!game;$('boxpage').hidden=!box;$('cardpage').hidden=$('q').hidden=!!place;
-  for(const[id,here]of[['tocards',!place],['todecks',deck],['tobudget',budget],['togames',game],['toboxes',box]])$(id).toggleAttribute('aria-current',here);
-  if(deck||game)drawDecks();if(box)drawBoxes();if(budget)drawBudget();
+  const box=/^#box/.test(place),game=onGames(),budget=onBudget(),coll=onCollection(),deck=!!place&&!box&&!game&&!budget&&!coll;
+  $('deckpage').hidden=!deck;$('budgetpage').hidden=!budget;$('gamepage').hidden=!game;$('collpage').hidden=place!=='#collection';$('scanpage').hidden=place!=='#scan';$('boxpage').hidden=!box;$('cardpage').hidden=$('q').hidden=!!place;
+  for(const[id,here]of[['tocards',!place],['todecks',deck],['tocoll',coll],['tobudget',budget],['togames',game],['toboxes',box]])$(id).toggleAttribute('aria-current',here);
+  if(deck||game||coll)drawDecks();if(box)drawBoxes();if(budget)drawBudget();
 }
 const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
 // The format rules and each card's cost and colors are only loaded for the deck pages.
@@ -1004,6 +1018,7 @@ function dropUntouched(){
 
 function drawDecks(){
   if(onGames())return drawGames();
+  if(onCollection())return drawCollection();
   if(/^#(deck|public)/.test(place)&&data&&!facts&&!factsFailed)loadFacts();
   if(/^#public/.test(place))return drawPublic();
   if(!/^#deck/.test(place))return;
@@ -1538,7 +1553,7 @@ $('deckpage').addEventListener('pointerleave',()=>{peek.hidden=true});
 addEventListener('scroll',()=>{peek.hidden=true},{passive:true});
 peek.onerror=()=>{peek.hidden=true};
 // A picture that does not load leaves the card's name in its place.
-document.addEventListener('error',e=>{if(e.target.matches?.('.face img,.tcard img,#findlist img,.decks img,.vers img,.alt img,.pairs img,#budgetpage img'))e.target.style.visibility='hidden'},true);
+document.addEventListener('error',e=>{if(e.target.matches?.('.face img,.tcard img,#findlist img,.decks img,.vers img,.alt img,.pairs img,#budgetpage img,.mine img'))e.target.style.visibility='hidden'},true);
 
 // ---- Dragging a card to another part of the deck or to a tag, or from the search into the deck.
 let dragged=null;
@@ -1945,6 +1960,296 @@ $('boxpage').onchange=e=>{
   $(id).focus();
 };
 
+// ---- The collection: which printings the signed-in person owns, as {card id: copies} in their profile. The
+// Firestore rules let nobody else read a profile. It takes an account, because what is saved in the browser
+// can be seen by anyone who uses it.
+const onCollection=()=>/^#(collection|scan)$/.test(place);
+const MAXOWN=10000;    // a Firestore document holds 1 MB and 40,000 index entries, and each printing takes two
+const SORTS={worth:'Most valuable',name:'Name',n:'Most copies',up:'Biggest rise, 30 days',down:'Biggest fall, 30 days'};
+let C=null,collFailed=false,byId=null,collFind='',collSet='',collSort=store.get('collsort','worth'),collShown=60,importing=false,importText='',collSay='',collBack=null;    // C: collection.js
+const cardById=id=>(byId??=new Map(cards.map(c=>[c.id,c]))).get(id);
+const owned=id=>Math.max(0,account?.cards[id]??0);
+const collTabs=()=>`<div class="tabs"><a href="#collection"${place==='#collection'?' aria-current="page"':''}>My collection</a><a href="#scan"${place==='#scan'?' aria-current="page"':''}>Scan cards</a></div>`;
+// changes: [[card id, how many more or fewer]]. Returns what went wrong, or nothing.
+async function changeOwned(changes){
+  await joining;
+  if(!account)return'Sign in to save cards in your collection.';
+  const f=await fire,sum=new Map();
+  for(const[id,n]of changes)sum.set(id,(sum.get(id)??0)+n);
+  const fresh=[...sum].filter(([id,n])=>n>0&&!owned(id)).length;
+  if(fresh&&Object.keys(account.cards).length+fresh>MAXOWN)return`A collection can hold ${MAXOWN.toLocaleString('en-US')} different cards, and this would be more.`;
+  // Counting up and down lets two devices add cards at once. Firestore takes 500 of those at a time.
+  const all=[...sum],ref=account.ref;
+  for(let i=0;i<all.length;i+=400)f.updateDoc(ref,Object.fromEntries(all.slice(i,i+400).map(([id,n])=>['cards.'+id,owned(id)+n>0?f.increment(n):f.deleteField()]))).catch(lost);
+}
+function leaveCollection(){
+  collShown=60;collSay='';collBack=null;importing=false;importText='';collFind=collSet='';
+  if(place!=='#scan')stopCamera();
+}
+function ownedRows(){
+  const rows=[];let gone=0;
+  for(const[id,n]of Object.entries(account.cards)){const c=cardById(id);if(n>0)c?rows.push({c,n}):gone++}
+  return{rows,gone};
+}
+function drawCollection(){
+  $('collpage').hidden=place!=='#collection';$('scanpage').hidden=place!=='#scan';
+  if(place==='#scan')return drawScan();
+  if(!C&&!collFailed)import('./collection.js').then(m=>{C=m;drawDecks()},e=>{console.error(e);collFailed=true;drawDecks()});
+  redraw('collpage',()=>{
+    const say=t=>`${collTabs()}<h2>My collection</h2><p class="empty" role="status">${t}</p>`;
+    if(!data)return say(failed?'The prices did not load. Reload the page to try again.':'Loading prices');
+    if(login===false)return say('This site has no login, so it can\'t save a collection.');
+    if(restoring||login==null)return say('Getting your account.');
+    if(!account)return`${collTabs()}<h2>My collection</h2>${signedIn?`<p class="bad" role="alert">${UNREACHED}</p>`:`<p>Keep track of the cards you own and what they are worth today. Your collection is saved in your account, and nobody else can see it.</p><p><button class="btn main" data-signin>Sign in</button></p><p class="sub">You can <a href="#scan">scan cards</a> to see their prices without signing in.</p>`}`;
+    if(!C)return say(collFailed?'The collection did not load. Reload the page to try again.':'Loading your collection');
+    const{rows,gone}=ownedRows(),t=C.worth(rows),sets=[...new Map(rows.map(r=>[r.c.set,r.c.setName]))].sort((a,b)=>collate(a[1],b[1]));
+    if(collSet&&!sets.some(([k])=>k===collSet))collSet='';
+    return`${collTabs()}<div class="bar"><h2>My collection</h2><div>${rows.length?shopPick()+pick('collcur','Currency',['USD','EUR','DKK'].map(c=>[c,c]),cur):''}<button class="btn" data-import aria-expanded="${importing}">Import a list</button>${rows.length?'<button class="btn" data-csv>Download</button>':''}<a class="btn main" href="#scan">Scan cards</a></div></div>
+<p class="sub">Only you can see your collection.</p>
+${importing?`<form id="collform"><label>One card per line, or a CSV file from Moxfield, ManaBox, Archidekt or this site<textarea id="colltext" spellcheck="false" placeholder="4 Lightning Bolt (2XM) 117&#10;1 Sol Ring (C21) 263 *F*">${esc(importText)}</textarea></label><div class="dacts"><button class="btn main">Add to collection</button><label class="btn filebtn">Choose a file<input type="file" id="collfile" accept=".csv,.txt,text/csv,text/plain"></label></div></form>`:''}
+${collSay?`<div class="note calm" role="status">${collSay}${collBack?' <button class="btn" data-back>Undo</button>':''}</div>`:''}
+${gone?`<p class="sub">${count(gone)} in your collection ${gone===1?'has':'have'} no price at any shop today, so ${gone===1?'it is':'they are'} not shown. ${gone===1?'It is':'They are'} still saved.</p>`:''}
+${rows.length?`<div class="totals"><div style="--c:var(--ink)">${on.every(Boolean)?'Cheapest shop for each card':'Cheapest ticked shop'}<b>${money(t.best)}</b><span class="sub">${count(t.copies)}${t.change==null?'':`, ${pct(t.change)} in 30 days`}</span></div>${SHOPS.map(([k,n],i)=>on[i]?`<div style="--c:var(--${k})">${n}<b>${money(t.shops[i].total)}</b><span class="sub">${t.shops[i].missing?`${count(t.shops[i].missing)} without a price`:'All cards'}</span></div>`:'').join('')}</div>
+<div class="dtools"><label class="dfind">Find in your collection<input id="collfind" type="search" autocomplete="off" value="${esc(collFind)}"></label>${pick('collset','Set',[['','All sets'],...sets],collSet)}${pick('collsort','Sort by',Object.entries(SORTS),collSort)}</div>
+<div id="colllist">${collList(rows)}</div>`:gone?'':'<p class="empty">Your collection is empty. Scan your cards, import a list, or open any card and press Add to collection.</p>'}`;
+  });
+}
+function collList(rows=ownedRows().rows){
+  const words=plain(collFind).split(/\s+/).filter(Boolean),hits=rows.filter(({c})=>(!collSet||c.set===collSet)&&words.every(w=>c.text.includes(w)));
+  const total=r=>r.c.lo<Infinity?r.c.lo*r.n:null,by={worth:total,n:r=>r.n,up:r=>r.c.d30,down:r=>r.c.d30==null?null:-r.c.d30}[collSort];
+  hits.sort((a,b)=>{const x=by?.(a),y=by?.(b);return(x==null?y==null?0:1:y==null?-1:y-x)||collate(a.c.name,b.c.name)||collate(a.c.id,b.c.id)});
+  if(!hits.length)return'<p class="empty">No cards in your collection match.</p>';
+  return`<p class="sub" role="status">${count(hits.length,'different card')}, ${money(hits.reduce((s,r)=>s+(total(r)??0),0))}</p><ul class="mine">${hits.slice(0,collShown).map(({c,n})=>`<li>${smallPic(c)}<div><button class="pv" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(version(c))}</span></div>${stepper(c,n,'own')}<div class="cash"><b>${money(total({c,n}))}</b><span class="sub">${n>1?money(c.lo)+' each, ':''}${pct(c.d30)}</span></div></li>`).join('')}</ul>${hits.length>collShown?'<button class="btn more" data-morecoll>Show 60 more</button>':''}`;
+}
+const stepper=(c,n,what)=>`<span class="qty"><button data-${what}="${esc(c.id)}" data-by1="-1" data-key="${what}- ${esc(c.id)}" aria-label="${n>1?'One less':'Remove'} ${esc(c.name)}">${n>1?'−':'×'}</button><span>${n}</span><button data-${what}="${esc(c.id)}" data-by1="1" data-key="${what}+ ${esc(c.id)}" aria-label="One more ${esc(c.name)}">+</button></span>`;
+async function tellOwned(changes,text,back){
+  const wrong=await changeOwned(changes);
+  collSay=esc(wrong||text);collBack=wrong?null:back;
+  drawDecks();
+}
+// Adds a pasted list or a CSV file. A line that names no set gets the cheapest version, like in a deck.
+function importCards(text){
+  if(!names)indexNames();
+  const bad=[],add=[];let loose=0;
+  const put=(qty,want,line)=>{
+    const{found,ok}=printings(want);
+    if(!found.length)return bad.push(line);
+    if(!ok||!want.set)loose+=qty;
+    add.push([found.reduce(cheaper).id,Math.min(qty,9999)]);
+  };
+  const rows=C.readCsv(text);
+  if(rows){
+    const bySf=new Map(cards.map(c=>[c.sf+c.fin,c]));
+    for(const r of rows){const c=r.sf&&bySf.get(r.sf+r.fin);c?add.push([c.id,Math.min(r.qty,9999)]):put(r.qty,r,r.name)}
+  }else for(const[line,]of text.split(/\r?\n/).map(l=>splitTags(l.trim()))){
+    if(!line||/^(\/\/|#)/.test(line)||HEADING.test(line.toLowerCase().replace(/:$/,'')))continue;
+    const want=readCard(line);put(want.qty,want,line);
+  }
+  if(!add.length){collSay=`No cards were found in that list.${bad.length?` The first line was “${esc(bad[0].slice(0,80))}”.`:''}`;collBack=null;return drawDecks()}
+  const n=add.reduce((s,[,q])=>s+q,0);
+  importing=false;importText='';
+  tellOwned(add,`Added ${count(n)}.${loose?` ${count(loose)} had no exact version in the list, so the cheapest one was used.`:''}${bad.length?` ${count(bad.length,'line')} could not be read: ${bad.slice(0,5).join('; ')}${bad.length>5?' and more':''}.`:''}`,add.map(([id,q])=>[id,-q]));
+}
+function downloadCards(){
+  const rows=ownedRows().rows.sort((a,b)=>collate(a.c.name,b.c.name)),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+C.writeCsv(rows,cur)],{type:'text/csv'}));a.download='collection.csv';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('collpage').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.open)location.hash='c-'+d.open;
+  else if('signin' in d)$('me').click();
+  else if(d.own){
+    const c=cardById(d.own),last=+d.by1<0&&owned(c.id)===1;
+    tellOwned([[c.id,+d.by1]],last?`Removed ${c.name}.`:'',last?[[c.id,1]]:null);
+  }
+  else if('back' in d){const back=collBack;collBack=null;tellOwned(back,'Undone.',null)}
+  else if('import' in d){importing=!importing;drawCollection();$('colltext')?.focus()}
+  else if('csv' in d)downloadCards();
+  else if('morecoll' in d){const n=collShown;collShown+=60;redraw('colllist',collList);$('colllist').querySelectorAll('[data-open]')[n]?.focus()}
+};
+$('collpage').oninput=e=>{
+  if(e.target.id==='collfind'){collFind=e.target.value;collShown=60;redraw('colllist',collList)}
+  if(e.target.id==='colltext')importText=e.target.value;
+};
+$('collpage').onchange=async e=>{
+  const{id,value,files}=e.target;
+  if(id==='collset'){collSet=value;collShown=60;drawCollection()}
+  if(id==='collsort'){collSort=value;store.set('collsort',value);collShown=60;drawCollection()}
+  if(id==='collcur'){$('cur').value=value;$('cur').onchange()}
+  if(id==='collfile'&&files[0])importCards(await files[0].text());
+};
+$('collpage').onsubmit=e=>{e.preventDefault();importCards($('colltext').value)};
+// How many of a card the person owns, in the window of the card.
+function drawMine(){
+  const box=$('dmine'),c=nearCard;if(!box||!c)return;
+  const n=owned(c.id);
+  redraw('dmine',()=>n?`<span>In your collection</span>${stepper(c,n,'own')}`:login===false?'':'<button class="btn" data-addown data-key="own+">Add to collection</button>');
+}
+$('dlg').addEventListener('click',async e=>{
+  const b=e.target.closest('#dmine button');if(!b)return;
+  if(!account){await joining;if(!account)return $('me').click()}
+  const wrong=await changeOwned([[nearCard.id,+(b.dataset.by1??1)]]);
+  if(wrong)$('dmine').textContent=wrong;else drawMine();
+});
+
+// ---- The scanner. The camera picture is compared with data/scan.bin in scan-worker.js, on this device.
+// What has been scanned waits in a list, where mistakes can be put right before it goes into the collection.
+const LOOK={width:480,height:640},FRAME=(()=>{const h=LOOK.height*.86,w=h*63/88,x=(LOOK.width-w)/2,y=(LOOK.height-h)/2;return[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]})();
+const TRAY='mtg-tray';    // kept until the tab is closed, so that a refresh does not lose a pile of cards
+let tray=(()=>{try{return JSON.parse(sessionStorage.getItem(TRAY))??[]}catch{return[]}})();    // [{id, n, like}], latest first. like: other printings that fit the photo as well
+let scanner=null,printKin=null,camera=null,scanSay='',scanFoil=false;
+function saveTray(){try{sessionStorage.setItem(TRAY,JSON.stringify(tray))}catch{}}
+function clearTray(){tray=[];saveTray()}
+// Starts the worker with the fingerprints. scanner.cards[i] is every finish of the printing with fingerprint i.
+function loadScanner(){
+  return scanner??=(async()=>{
+    const[m,r]=await Promise.all([import('./scanner.js'),fetch('data/scan.bin')]);
+    if(!r.ok)throw r.status;
+    const file=await r.arrayBuffer(),prints=m.readPrints(file),short=new Map(),number=new Map();
+    for(const c of cards){const k=c.sf.replace(/-/g,'').slice(0,16),a=short.get(k);a?a.push(c):short.set(k,[c])}
+    const own=Array.from({length:prints.n},(_,i)=>short.get(prints.id(i))??[]);
+    const kin=Int32Array.from(own,(all,i)=>{const n=all[0]?.name;if(n==null)return-1-i;if(!number.has(n))number.set(n,number.size);return number.get(n)});
+    const worker=new Worker('./scan-worker.js',{type:'module'});let waiting=null;
+    const ask=(message,give)=>new Promise((ok,no)=>{waiting=[ok,no];worker.postMessage(message,give)});
+    worker.onmessage=({data:d})=>{const[ok,no]=waiting;d.error?no(new Error(d.error)):ok(d.found??null)};
+    worker.onerror=e=>waiting?.[1](new Error(e.message||'The scanner did not start'));
+    await ask({file,kin},[file]);
+    let line=Promise.resolve();    // one picture at a time
+    return{cards:own,look:(image,frame)=>line=line.catch(()=>{}).then(()=>ask({image:{data:image.data,width:image.width,height:image.height},frame},[image.data.buffer]))};
+  })().catch(e=>{scanner=null;throw e});
+}
+const tellScan=t=>{scanSay=t;if($('scansay'))$('scansay').textContent=t};
+function drawScan(){
+  const box=$('scanpage');
+  if(!data){box.innerHTML=`${collTabs()}<h2>Scan cards</h2><p class="empty" role="status">${failed?'The prices did not load. Reload the page to try again.':'Loading prices'}</p>`;return}
+  if(!$('scanstage')){
+    const points=q=>q.map(p=>p.join()).join(' ');
+    box.innerHTML=`${collTabs()}<h2>Scan cards</h2><p class="sub">Hold one card at a time in front of the camera. Pictures are compared on your device and never sent anywhere.</p>
+<div class="scancols"><div><div id="scanstage"><video id="scanvideo" playsinline muted hidden></video><svg viewBox="0 0 ${LOOK.width} ${LOOK.height}" aria-hidden="true"><polygon id="scanframe" points="${points(FRAME)}"/><polygon id="scanhit"/></svg><p id="scanhint">Fill the frame with the card.</p></div>
+<p id="scansay" role="status"></p><div class="dacts"><button class="btn main" id="camgo">Start camera</button><label class="btn filebtn">Use a photo<input type="file" id="scanfile" accept="image/*" multiple></label><label class="tick"><input type="checkbox" id="scanfoil">These are foils</label></div></div>
+<div id="scantray"></div></div>`;
+    tellScan(scanSay);
+  }
+  $('scanfoil').checked=scanFoil;
+  redraw('scantray',drawTray);
+}
+// The versions of a scanned card, those that look most like the photo first.
+function scanVersions(row){
+  const c=cardById(row.id),near=row.like.map(cardById).filter(Boolean),rest=(names??(indexNames(),names)).get(fold(c.name)).filter(x=>!near.includes(x)).sort((a,b)=>collate(a.setName,b.setName));
+  const list=(title,all)=>all.length?`<optgroup label="${title}">${all.map(x=>`<option value="${esc(x.id)}"${x===c?' selected':''}>${esc(version(x))}, ${money(x.lo)}</option>`).join('')}</optgroup>`:'';
+  return list('Look like your card',near)+list('Other versions',rest);
+}
+function drawTray(){
+  const rows=tray.filter(r=>cardById(r.id)),n=rows.reduce((s,r)=>s+r.n,0),sum=rows.reduce((s,r)=>s+(cardById(r.id).lo<Infinity?cardById(r.id).lo*r.n:0),0);
+  if(!rows.length)return'<h3>Scanned cards</h3><p class="sub">The cards you scan are listed here with their prices. Check them, then add them to your collection.</p>';
+  return`<div class="bar"><h3>Scanned cards</h3></div><p class="sub">${count(n)}, ${money(sum)} ${fromShops()}</p>
+<div class="dacts">${account?`<button class="btn main" data-keep>Add ${count(n)} to my collection</button>`:login===false?'':restoring?'<span class="sub">Getting your account.</span>':'<button class="btn main" data-signin>Sign in to save them</button>'}<button class="btn" data-clear>Clear the list</button></div>
+<ul class="mine">${rows.map(r=>{const c=cardById(r.id),sets=new Set(r.like.map(id=>cardById(id)?.sf)).size;return`<li>${smallPic(c)}<div><button class="pv" data-open="${esc(c.id)}">${esc(c.name)}</button><label class="sub">${sets>1?`Version, ${sets} look alike`:'Version'}<select data-version="${esc(c.id)}" data-key="version ${esc(c.id)}">${scanVersions(r)}</select></label></div>${stepper(c,r.n,'tray')}<div class="cash"><b>${money(c.lo<Infinity?c.lo*r.n:null)}</b></div></li>`}).join('')}</ul>`;
+}
+// Puts what the scanner found at the top of the list.
+function addScanned(found,all){
+  const fits=found.printings.filter(p=>p.off<=found.printings[0].off+.045).slice(0,12).flatMap(p=>all[p.i]),first=all[found.printings[0].i];
+  const c=(scanFoil?first.find(c=>c.fin!=='n')??fits.find(c=>c.fin!=='n'):first.find(c=>c.fin==='n'))??first[0],was=tray.findIndex(r=>r.id===c.id);
+  const row=was<0?{id:c.id,n:0,like:[...new Set(fits.map(c=>c.id))]}:tray.splice(was,1)[0];
+  row.n++;tray.unshift(row);saveTray();
+  if(!$('scanpage').hidden)redraw('scantray',drawTray);
+  return c;
+}
+function stopCamera(){
+  camera?.getTracks().forEach(t=>t.stop());camera=null;
+  if(!$('scanvideo'))return;
+  $('scanvideo').srcObject=null;$('scanvideo').hidden=true;$('camgo').textContent='Start camera';$('scanhit').removeAttribute('points');
+  $('scanstage').classList.remove('live');
+}
+const pause=ms=>new Promise(ok=>setTimeout(ok,ms));
+const SCANFAIL='The scanner did not load. Check your connection and try again.';
+async function startCamera(){
+  const video=$('scanvideo');
+  if(!navigator.mediaDevices?.getUserMedia)return tellScan('This browser can\'t use the camera here. Use a photo instead.');
+  $('camgo').disabled=true;tellScan('Starting the camera. The first time, about 4 MB is downloaded.');
+  const ready=loadScanner();ready.catch(()=>{});
+  let mine=null;
+  try{
+    mine=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}});
+    if(place!=='#scan'){mine.getTracks().forEach(t=>t.stop());return}    // the page was left while the browser asked
+    camera=mine;video.srcObject=mine;video.hidden=false;$('scanstage').classList.add('live');$('scanstage').scrollIntoView({block:'nearest'});$('camgo').textContent='Stop camera';
+    mine.getVideoTracks()[0].onended=()=>{if(camera===mine){stopCamera();tellScan('The camera stopped.')}};
+    await video.play();
+  }catch(e){
+    console.error(e);if(camera===mine)stopCamera();
+    return tellScan(e.name==='NotAllowedError'?'The camera is blocked. Allow this site to use it in the browser settings, or use a photo instead.':e.name==='NotFoundError'?'No camera was found. Use a photo instead.':'The camera did not start. Close other apps that use it, or use a photo instead.');
+  }finally{$('camgo').disabled=false}
+  try{await watchCamera(mine,await ready)}
+  catch(e){console.error(e);if(camera===mine){stopCamera();tellScan(SCANFAIL)}}
+}
+async function watchCamera(mine,s){
+  const video=$('scanvideo'),canvas=document.createElement('canvas'),{width:w,height:h}=LOOK;canvas.width=w;canvas.height=h;
+  const g=canvas.getContext('2d',{willReadFrequently:true});
+  // A card counts when two pictures in a row agree. It counts again after it has been away for a moment.
+  let last='',held='',lastSeen=Date.now(),since=Date.now();
+  if(camera===mine)tellScan('Looking for a card.');
+  while(camera===mine){
+    if(document.hidden||document.querySelector('dialog[open]')||!video.videoWidth){await pause(300);since=Date.now();continue}
+    const scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale;    // the same part as the page shows
+    g.drawImage(video,(video.videoWidth-sw)/2,(video.videoHeight-sh)/2,sw,sh,0,0,w,h);
+    const found=await s.look(g.getImageData(0,0,w,h),FRAME);
+    if(camera!==mine)return;
+    const who=found?.sure&&s.cards[found.printings[0].i].length?s.cards[found.printings[0].i][0].name:'',now=Date.now();
+    if(who)$('scanhit').setAttribute('points',found.quad.map(p=>p.map(Math.round).join()).join(' '));else $('scanhit').removeAttribute('points');
+    if(who){
+      lastSeen=since=now;
+      if(who!==held&&who===last){held=who;const c=addScanned(found,s.cards);tellScan(`${c.name}, ${money(c.lo)}. Show the next card.`);navigator.vibrate?.(60)}
+    }else{
+      if(held&&now-lastSeen>1200){held='';tellScan('Looking for a card.')}
+      if(!held&&now-since>7000){since=now;tellScan('No card found yet. Fill the frame, hold the card flat and turn it away from bright light.')}
+    }
+    last=who;
+    await pause(60);
+  }
+}
+async function scanPhotos(files){
+  tellScan('Looking for the card. The first time, about 4 MB is downloaded.');
+  let s;try{s=await loadScanner()}catch(e){console.error(e);return tellScan(SCANFAIL)}
+  const got=[],unsure=[];let failed=0;
+  for(const file of files){
+    try{
+      const pic=await createImageBitmap(file),f=Math.min(1,800/Math.max(pic.width,pic.height)),canvas=document.createElement('canvas');
+      canvas.width=Math.round(pic.width*f);canvas.height=Math.round(pic.height*f);
+      const g=canvas.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(pic,0,0,canvas.width,canvas.height);pic.close();
+      const found=await s.look(g.getImageData(0,0,canvas.width,canvas.height));
+      if(found?.sure&&s.cards[found.printings[0].i].length)got.push(addScanned(found,s.cards).name);else failed++;
+    }catch(e){console.error(e);failed++}
+  }
+  tellScan([got.length?`Found ${and(got)}.`:'',failed?`${got.length?count(failed,'photo')+' had no card that could be recognized':'The card was not recognized'}. Take the photo from straight above, with the whole card in it and no glare.`:''].filter(Boolean).join(' '));
+}
+$('scanpage').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(b.id==='camgo'){if(camera){stopCamera();tellScan('')}else startCamera()}
+  else if(d.open)location.hash='c-'+d.open;
+  else if('signin' in d)$('me').click();
+  else if('clear' in d){clearTray();drawScan()}
+  else if(d.tray){const r=tray.find(r=>r.id===d.tray);r.n+=+d.by1;tray=tray.filter(r=>r.n>0);saveTray();redraw('scantray',drawTray)}
+  else if('keep' in d){
+    b.disabled=true;
+    const now=tray.filter(r=>cardById(r.id)),n=now.reduce((s,r)=>s+r.n,0),wrong=await changeOwned(now.map(r=>[r.id,r.n]));
+    if(!wrong)clearTray();
+    tellScan(wrong||`Added ${count(n)} to your collection.`);drawScan();
+  }
+};
+$('scanpage').onchange=e=>{
+  const t=e.target;
+  if(t.id==='scanfoil')scanFoil=t.checked;
+  if(t.id==='scanfile'&&t.files.length){const files=[...t.files];t.value='';scanPhotos(files)}
+  if(t.dataset.version){
+    const r=tray.find(r=>r.id===t.dataset.version),same=tray.find(x=>x!==r&&x.id===t.value);
+    if(same){same.n+=r.n;tray=tray.filter(x=>x!==r)}else r.id=t.value;
+    saveTray();redraw('scantray',drawTray);
+  }
+};
+
 // ---- Games. Friends form a playgroup, and each game is saved in the group as groups/{id}/games/{id}.
 // The groups of the signed-in person are listed in their profile and followed once this page is opened.
 const onGames=()=>/^#(games|join)/.test(place);
@@ -2244,9 +2549,9 @@ $('gamepage').onchange=$('gamedlg').onchange=e=>{
 
 const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
   if($('dlg').open)$('dlg').close();
-  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|join-\w+-\w+|budget(-.+)?)$/.test(location.hash)?location.hash:'';
+  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|collection|scan|join-\w+-\w+|budget(-.+)?)$/.test(location.hash)?location.hash:'';
   let opened=false;
-  if(to!==place){place=to;boxShown=100;leaveDeck();leaveGames();resetFinder();resetBudget();found=null;foundProblem='';scrollTo(0,0);dropUntouched();opened=true}
+  if(to!==place){place=to;boxShown=100;leaveDeck();leaveGames();leaveCollection();resetFinder();resetBudget();found=null;foundProblem='';scrollTo(0,0);dropUntouched();opened=true}
   showPage();openPending();
   if(opened&&budgetName())$('budgetpage').scrollIntoView();
 };

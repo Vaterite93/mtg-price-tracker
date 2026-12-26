@@ -28,6 +28,7 @@ import ijson
 import numpy as np
 
 import alternatives
+import scan_data
 
 ROOT = Path(__file__).resolve().parent
 MTGJSON = "https://mtgjson.com/api/v5/"
@@ -115,6 +116,11 @@ SWAP_SHARE = .9
 REPLICA = re.compile(r"Art Series|Oversized|World Championship Decks|Collectors' Edition|30th Anniversary Edition"
                      r"|Pro Tour Collector Set|Tokens|Front Cards|Minigames")
 LONE_PRICE = 10       # skip a printing only one shop lists when it is this many times cheaper than the others
+
+# The card scanner needs a small picture of every card once. The first build fetches about 107,000 in a few
+# minutes, and later ones only the new cards and those of sets this new, whose pictures still get better.
+SCAN_NEW_DAYS = 30
+SCAN_SECONDS = 15 * 60
 
 EPOCH = dt.date(1970, 1, 1)
 
@@ -853,6 +859,18 @@ def build(source, site, min_usd, sample):
     print(f"  for {len(swaps['cards'])} cards")
     (new / "boosters.json").write_text(
         json.dumps(price_boosters(boosters, {r[0] for r in rows}), **compact), encoding="utf-8")
+    if not sample:
+        print("Updating the card scanner", flush=True)
+        since = (EPOCH + dt.timedelta(latest - SCAN_NEW_DAYS)).isoformat()
+        pictures = list(dict.fromkeys(r[6] for r in rows if r[6]))
+        try:
+            got, total, left = scan_data.update(data_dir / "scan.bin", new / "scan.bin", pictures,
+                                                {r[6] for r in rows if released.get(r[2], "") >= since}, SCAN_SECONDS)
+            print(f"  {got} pictures fetched, {total} cards can be scanned, {left} could not be fetched")
+        except Exception as e:      # the prices matter more than the scanner
+            print("Keeping the scanner from the last build:", repr(e))
+            if (data_dir / "scan.bin").exists():
+                shutil.copy(data_dir / "scan.bin", new)
     swap(new, data_dir)
     print(f"Wrote {len(rows)} cards to {data_dir}")
 
