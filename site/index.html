@@ -1770,7 +1770,7 @@ function drawBudget(){
   if(!swapsReady()){box.innerHTML=`<p class="empty">${swapsBroke()?NOSWAPS:'Loading budget alternatives'}</p>`;return}
   const name=budgetName();
   const coins=shopPick()+pick('budcur','Currency',['USD','EUR','DKK'].map(c=>[c,c]),cur);
-  box.innerHTML=`${name?'<a class="back" href="#budget">All budget alternatives</a>':`<div class="bar"><h2>Budget alternatives</h2><div>${coins}</div></div>`}
+  box.innerHTML=`${name?'<a class="back" href="#budget">All budget alternatives</a>':`<div class="bar"><h2>Budget finder</h2><div>${coins}</div></div>`}
 ${name?'':'<p class="sub">Look up an expensive card to see cheaper ones that do the same job. To do it for a whole deck, open the deck and choose Cheaper swaps.</p>'}
 <div class="find"><label>${name?'Look up another card':'Card to replace'}<input id="budfind" type="search" autocomplete="off" placeholder="Rhystic Study" role="combobox" aria-expanded="false" aria-controls="budhints" value="${esc(typed)}"></label><ul class="hints" id="budhints" role="listbox" hidden></ul></div>
 <div id="budbody">${name?budgetCard(name,coins):budgetPairs()}</div>`;
