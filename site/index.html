@@ -904,7 +904,7 @@ function readDeck(text){
   return{rows,bad,ends,n:sum(()=>1),free:sum(r=>r.free?1:0),best:paid(r=>r.card.lo<Infinity?r.card.lo:0),unpriced:paid(r=>r.card.lo<Infinity?0:1),    // unpriced: cards that no ticked shop has
     shops:SHOPS.map((_,i)=>({total:paid(r=>r.at[i]?.v[i]??0),missing:paid(r=>r.at[i]?0:1)}))};
 }
-// What a deck cost when its cards were last changed is saved with it as "saved". The visitor can change the shops, the
+// What a deck cost when it was made is saved with it as "saved". The visitor can change the shops, the
 // currency and the other choices later, so it has the cost in dollars for each choice of shops, and that day's exchange
 // rates. Each cost is [other cards, basic lands, other cards without a price, basic lands without one].
 const counted=v=>v.rows.filter(r=>r.part!=='Maybeboard');
@@ -927,14 +927,18 @@ function costNow(v){
   return{at:Date.now(),rates:{EUR:data.rates.EUR,DKK:data.rates.DKK},usual:costs((c,i)=>c.raw[i],()=>true),
     ...lows&&{low:costs((c,i)=>lows.shops[SHOPS[i][0]].low[c.i],i=>!!lows.shops[SHOPS[i][0]])}};
 }
-// The deck with today's cost, if its cards differ from those in the text it had before. Tags, the description and the
-// format don't change what it costs, so the saved cost stays.
+// A deck is being made for a day from its first card, so that one built card by card isn't compared with a single card.
+// "made" is when that was. It is missing when the cost was saved later, for a deck from before this was saved.
+const DAY=864e5,making=({saved})=>!saved||!!saved.made&&Date.now()-saved.made<DAY;
+// The deck with the cost to save after a change to the text it had before. Once the deck is made its saved cost stays,
+// with "changed" if other cards have come in. Tags, the description and the format don't change what a deck costs.
 function withCost(deck,was){
   if(!data)return deck;
-  const v=readDeck(deck.text),cardsOf=v=>counted(v).map(r=>[r.card.id,r.qty,r.any].join()).sort().join('|');
-  if(was!=null&&cardsOf(readDeck(was))===cardsOf(v))return deck;
-  const{saved,...rest}=deck;
-  return counted(v).length?{...rest,saved:costNow(v)}:rest;
+  const v=readDeck(deck.text),old=was==null?null:readDeck(was),cardsOf=v=>counted(v).map(r=>[r.card.id,r.qty,r.any].join()).sort().join('|');
+  if(old&&cardsOf(old)===cardsOf(v))return deck;
+  if(!making(deck))return{...deck,saved:{...deck.saved,changed:true}};
+  const{saved,...rest}=deck,made=saved?.made??(old&&counted(old).length?null:Date.now());
+  return counted(v).length?{...rest,saved:{...costNow(v),...made&&{made}}}:rest;
 }
 // The saved cost with the choices that are made now, or null when it was not saved for them.
 function costThen({saved}){
@@ -942,15 +946,16 @@ function costThen({saved}){
   if(!sum)return null;
   const[rest,basics,none,noneBasic]=sum;
   return{total:(rest+(noBasics?0:basics))*(cur==='USD'?1:saved.rates[cur]),missing:none+(noBasics?0:noneBasic),
-    day:new Date(saved.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+    day:new Date(saved.made??saved.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
 }
 const costMove=(then,now)=>{const by=now-then;return Math.abs(by)<.005?'':`<span class="${by>0?'up':'down'}">${by>0?'▲':'▼'} ${money(Math.abs(by))}${then>=.005?` (${Math.abs(by/then*100).toFixed(1)}%)`:''}</span>`};
-function sinceEdit(deck,v){
+function sinceMade(deck,v){
   if(!counted(v).length||useLows&&!lows&&!lowsFailed)return'';
-  const then=costThen(deck);
-  if(!then)return`<span class="sub">${deck.saved?'The price at the last edit was not saved for the cheapest listings':'The price at the last edit will show here after the next change to the cards'}</span>`;
-  const more=v.unpriced-then.missing;
-  return`<span><b>${money(then.total)}</b> at the last edit, ${then.day}. ${costMove(then.total,v.best)||'No change'} since${more?`, but ${count(Math.abs(more))} ${more>0?`no longer ${more===1?'has':'have'} a price`:`had no price then`}`:''}</span>`;
+  const then=costThen(deck),{saved}=deck;
+  if(!saved)return'<span>No earlier price saved for this deck. <button class="btn" data-savecost data-key="savecost">Save today\'s price</button></span>';
+  if(!then)return'<span class="sub">The earlier price was not saved for the cheapest listings</span>';
+  const more=v.unpriced-then.missing,but=[...saved.changed?['its cards have changed']:[],...more?[`${count(Math.abs(more))} ${more>0?`no longer ${more===1?'has':'have'} a price`:'had no price then'}`]:[]];
+  return`<span><b>${money(then.total)}</b> ${saved.made?'when it was made,':'on'} ${then.day}. ${costMove(then.total,v.best)||'No change'} since${but.length?', but '+and(but):''}</span>`;
 }
 // The deck builder changes one line of the list at a time and leaves the rest as the person wrote it.
 // The format and the description are comment lines in the same list, so public decks have them too:
@@ -1171,7 +1176,8 @@ function drawDecks(){
   if(onGames())return drawGames();
   if(onCollection())return drawCollection();
   if(/^#(deck|public)/.test(place)&&data&&!facts&&!factsFailed)loadFacts();
-  if(/^#(deck|public)/.test(place)&&data&&useLows&&!lowsFailed)loadLows();
+  // The cheapest listings are also saved with a deck that is being made, for if they are turned on later.
+  if(/^#(deck|public)/.test(place)&&data&&(useLows||decks[openId()]&&making(decks[openId()]))&&!lowsFailed)loadLows();
   if(/^#public/.test(place))return drawPublic();
   if(!/^#deck/.test(place))return;
   const box=$('deckpage'),deck=place==='#decks'?null:decks[openId()];
@@ -1255,7 +1261,7 @@ function drawHead(){
   return`<a class="back" href="#${own?'decks':'publicdecks'}">${own?'All decks':'All public decks'}</a>
 <div class="dtop">${own?`<label class="dname">Deck name<input id="dname" maxlength="60" autocomplete="off" value="${esc(deck.name)}"></label>`:`<h2>${esc(deck.name)}</h2>`}
 <div>${own?pick('dformat','Format',[['','No format'],...formats.map(f=>[f,f])],shared)+(account?pick('deckwho','Who can see it',[['','Private'],['1','Public']],deck.share?'1':''):''):''}</div></div>
-<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${own?sinceEdit(deck,v):''}${on.filter(Boolean).length>1?SHOPS.map(([,n],i)=>{const{total,missing}=v.shops[i];return lowAt(i)&&(missing||total>v.best+.004)?`<span><b>${money(total)}</b> for the cheapest ${n} listings${missing?`, without ${count(missing)} that ${missing===1?'has':'have'} none`:''}</span>`:''}).join(''):''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${own&&markOwned&&hasCards()?mine():''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
+<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${own?sinceMade(deck,v):''}${on.filter(Boolean).length>1?SHOPS.map(([,n],i)=>{const{total,missing}=v.shops[i];return lowAt(i)&&(missing||total>v.best+.004)?`<span><b>${money(total)}</b> for the cheapest ${n} listings${missing?`, without ${count(missing)} that ${missing===1?'has':'have'} none`:''}</span>`:''}).join(''):''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${own&&markOwned&&hasCards()?mine():''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
 ${lowNote()}
 ${drawAlerts()}
 ${meta.notes?`<p class="notes">${esc(meta.notes)}</p>`:''}
@@ -1835,6 +1841,7 @@ $('deckpage').onclick=e=>{
   else if('import' in d)newDeck().then(()=>{pending='text'});
   else if('askdrop' in d){dropping=true;drawDecks();$('dhead').querySelector('[data-keepdeck]').focus()}
   else if('keepdeck' in d){dropping=false;drawDecks()}
+  else if('savecost' in d)saveDeck(id,{...decks[id],saved:costNow(readDeck(decks[id].text))}).then(drawDecks);
   else if('drop' in d){dropping=false;saveDeck(id,null);location.hash='decks'}
 };
 let pending='';    // what to open once the page of a new deck is there
