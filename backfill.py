@@ -31,7 +31,7 @@ import ijson
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from build import EPOCH, FINISHES, SHOPS, STALE_DAYS, day_number, drop_wrong, fetch, read_rates
+from build import EPOCH, FINISHES, PROVIDERS, STALE_DAYS, day_number, drop_wrong, fetch, read_rates
 
 ARCHIVE = "https://tcgcsv.com/archive/tcgplayer/prices-{}.ppmd.7z"
 MAGIC = "1"     # TCGplayer's category number for Magic
@@ -93,7 +93,7 @@ def all_shops(path, days):
     """Prices at all three shops on some days: {key: {shop: {day: price}}}."""
     # Take the last price up to three days before, as build.py does.
     near = {iso(d - back): (d, back) for d in days for back in range(STALE_DAYS + 1)}
-    shops = {provider: s for s, provider, _ in SHOPS}
+    shops = {provider: s for s, provider, _ in PROVIDERS}
     best, found = {}, collections.defaultdict(lambda: collections.defaultdict(dict))
     columns = ["uuid", "medium", "provider", "list_type", "finish", "date", "price"]
     for batch in pq.ParquetFile(path).iter_batches(1 << 20, columns=columns):

@@ -36,11 +36,16 @@ jobs:
         run: |
           if gh release view history >/dev/null 2>&1; then
             gh release download history --pattern history.tar.gz
-            tar -xzf history.tar.gz -C site
+            tar -xzf history.tar.gz -C site data
+            # TCGplayer's listings from the last run, so that the same day isn't downloaded twice.
+            mkdir -p cache && tar -xzf history.tar.gz -C cache tcgplayer.json || true
           fi
 
       - run: python build.py
-      - run: tar -czf history.tar.gz -C site data
+      - run: |
+          extra=()
+          if [ -f cache/tcgplayer.json ]; then extra=(-C "$PWD/cache" tcgplayer.json); fi
+          tar -czf history.tar.gz -C site data "${extra[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: data

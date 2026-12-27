@@ -1,7 +1,7 @@
 # Gemstone Caverns
 
-A website that compares Magic: The Gathering prices at Cardmarket, TCGplayer and
-Card Kingdom, for cards of every rarity. It rebuilds itself once a day and needs
+A website that compares Magic: The Gathering prices at Cardmarket and
+TCGplayer, for cards of every rarity. It rebuilds itself once a day and needs
 no server or database.
 
 ## Run it on your computer
@@ -67,7 +67,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `make_sample.py` | Writes made-up data for testing |
 | `.github/workflows/update.yml` | Runs the daily update and publishes the site |
 
-- **Prices** come from MTGJSON, which has 90 days of history from all three shops.
+- **Prices** come from MTGJSON, which has 90 days of history from both shops.
   Each build keeps older days too, thinned to one price a week, for up to 5 years.
 - **Which cards are listed:** every card with a current price at one or more of the
   shops, whatever its rarity. For a smaller, faster site, leave out cheap cards
@@ -76,13 +76,14 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   90. After that, every card has one price a week.
 - **Older prices** come from `old-prices.zip`, which `backfill.py` made and
   `build.py` downloads once from this repository's releases. It has TCGplayer prices
-  from February 2024, from [TCGCSV](https://tcgcsv.com), and prices at all three
-  shops from June 2026, from a
+  from February 2024, from [TCGCSV](https://tcgcsv.com), and Cardmarket's too
+  from June 2026, from a
   [copy of MTGJSON's prices](https://huggingface.co/datasets/pcwoods/mtg-card-prices).
-  There are no free Cardmarket or Card Kingdom prices from before that, so the
+  There are no free Cardmarket prices from before that, so the
   changes over 1, 2 and 3 years only use TCGplayer until the site has collected its own.
 - **Wrong prices** are left out. A shop's price is dropped when it is 10 or more
-  times off the other shops, or suddenly jumps while they stay still. The limits
+  times off the other shops, or suddenly jumps while they stay still. Two prices that disagree don't show which
+  is wrong, so `build.py` also reads Card Kingdom's prices for this check. They are not saved or shown. The limits
   are the `WRONG_` settings in `build.py`.
   Changes over 90 days or more also skip a price 100 or more times off today's.
 - **Shops** can be ticked on and off above the card list. The list then leaves out cards
@@ -104,10 +105,13 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   replicas. The sideboard is counted and the maybeboard is shown but not counted. Only the text of the
   list is saved, so the totals follow the daily prices.
 - **Basic lands** can be left out of what decks cost, with a tick box on the deck pages. Snow-covered ones and Wastes count as basic.
-- **Cheapest Cardmarket listing** is another tick box there. It replaces Cardmarket's price trend with the lowest price a copy
-  is for sale at, in any condition and language, from the daily price guide file that Cardmarket publishes. `build.py` writes them to
-  `listings.json`, in the same order as the cards, and leaves out a listing under a tenth of what every shop asks (`WRONG_SHOP`).
-  The other pages always use the trend.
+- **Cheapest listings** is another tick box there. It replaces Cardmarket's price trend and TCGplayer's market price with the
+  lowest price a copy is for sale at, in any condition and without shipping. Cardmarket's come from the daily price guide file
+  that it publishes, and TCGplayer's from [TCGCSV](https://tcgcsv.com). `build.py` writes them to `listings.json`, in the same
+  order as the cards, and leaves out a listing under a tenth of what every shop asks (`WRONG_SHOP`). When one shop's file can't
+  be downloaded, that shop shows its usual price. The other pages always use the usual prices.
+- **TCGCSV** has one file per set, about 460. It asks sites not to download the same day twice, so the result is kept in
+  `cache/tcgplayer.json`, and the daily update carries that file along with the price history.
 - **Deck builder:** New deck opens a page for building it. Cards are found through
   [Scryfall](https://scryfall.com/docs/syntax), straight from the visitor's browser, so its filters
   such as `t:instant c:red` work. The deck can be shown as stacks, pictures, a list or prices, and
@@ -164,8 +168,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   Murders at Karlov Manor. Each card's price is multiplied by how often it is in a pack, using
   the pack contents and box sizes in MTGJSON's set files. A box topper counts towards the
   box when it has one. Other kinds of booster are left out.
-- **What a box costs** is Cardmarket's price trend, TCGplayer's market price (through TCGCSV) and
-  Card Kingdom's retail price. Cards under $1 are left out of the value unless the visitor picks
+- **What a box costs** is Cardmarket's price trend and TCGplayer's market price (through TCGCSV).
+  Cards under $1 are left out of the value unless the visitor picks
   every card, because they add up to a lot but are hard to sell. The boxes can be shown for one
   shop, and pressing a set lists its cards with their prices, pull rates and share of the value. When one can't be downloaded, the box shows no price for that shop that day.
 - **Rules:** the Rules page is a short overview in our own words, all in `site/rules.js`. Wizards updates the official
@@ -186,10 +190,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 
 ## What the prices mean
 
-Cardmarket is its price trend in EUR, TCGplayer is its market price in USD and
-Card Kingdom is its retail price in USD. They are updated daily, not live.
+Cardmarket is its price trend in EUR and TCGplayer is its market price in USD. They are updated daily, not live.
 
-Before you make money from the site, check the terms of MTGJSON, the three shops
+Before you make money from the site, check the terms of MTGJSON, TCGCSV, the shops
 and the Wizards of the Coast Fan Content Policy.
 - **Collection:** people who are signed in can keep track of the cards they own, on the Collection page. It is saved as
   `cards` in `profiles/{user id}`, which `firestore.rules` lets nobody else read, so the rules didn't change. Like all saved
