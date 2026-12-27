@@ -614,7 +614,7 @@ function price(){
 }
 // The deck pages can use Cardmarket's cheapest listing of each card instead of its price trend. The other pages
 // always use the trend, so the prices change when a deck is opened or left.
-let cmLow=store.get('cmlow',false),noBasics=store.get('nobasics',false),lows=null,lowsFailed=false,usingLow=false;
+let cmLow=store.get('cmlow',false),noBasics=store.get('nobasics',false),markOwned=store.get('markowned',true),lows=null,lowsFailed=false,usingLow=false;
 const wantLow=()=>cmLow&&on[0]&&!!lows&&/^#(deck|public)/.test(place);
 function reprice(){if(data&&wantLow()!==usingLow){price();pairs=nameList=null;redo()}}
 async function loadLows(){
@@ -631,6 +631,9 @@ async function loadLows(){
 function dealPick(){
   return`<fieldset class="pickshops"><legend>Cost</legend><div class="ticks"><label><input type="checkbox" id="nobasics"${noBasics?' checked':''}>Leave out basic lands</label><label${on[0]?'':' title="Tick Cardmarket to use this"'}><input type="checkbox" id="cmlow"${cmLow&&on[0]?' checked':''}${on[0]?'':' disabled'}>Cheapest Cardmarket listing</label></div></fieldset>`;
 }
+// Whether the person's own decks show which cards are in their collection. Without a collection there is nothing to show.
+const hasCards=()=>!!account&&Object.keys(account.cards).length>0;
+const ownPick=()=>hasCards()?`<fieldset class="pickshops"><legend>Collection</legend><div class="ticks"><label><input type="checkbox" id="markowned"${markOwned?' checked':''}>Mark cards I own</label></div></fieldset>`:'';
 const lowNote=()=>!cmLow||!on[0]?'':usingLow?`<p class="sub">Cardmarket's cheapest listings are from ${date(Date.parse(lows.date)/864e5)}. They can be played or damaged copies, or in any language, and shipping is not included. Open a card's prices for a link to Cardmarket.</p>`:
   `<p class="sub" role="status">${lowsFailed?"Cardmarket's cheapest listings are not available right now, so its price trend is shown.":'Loading the cheapest listings'}</p>`;
 // Everything that depends on which shops are ticked. c.lo is the lowest price there, or Infinity.
@@ -1183,7 +1186,7 @@ function drawHead(){
   return`<a class="back" href="#${own?'decks':'publicdecks'}">${own?'All decks':'All public decks'}</a>
 <div class="dtop">${own?`<label class="dname">Deck name<input id="dname" maxlength="60" autocomplete="off" value="${esc(deck.name)}"></label>`:`<h2>${esc(deck.name)}</h2>`}
 <div>${own?pick('dformat','Format',[['','No format'],...formats.map(f=>[f,f])],shared)+(account?pick('deckwho','Who can see it',[['','Private'],['1','Public']],deck.share?'1':''):''):''}</div></div>
-<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${usingLow&&on.filter(Boolean).length>1&&(v.shops[0].missing||v.shops[0].total>v.best+.004)?`<span><b>${money(v.shops[0].total)}</b> for the cheapest Cardmarket listings${v.shops[0].missing?`, without ${count(v.shops[0].missing)} that ${v.shops[0].missing===1?'has':'have'} none`:''}</span>`:''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${own&&account&&Object.keys(account.cards).length?mine():''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
+<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${usingLow&&on.filter(Boolean).length>1&&(v.shops[0].missing||v.shops[0].total>v.best+.004)?`<span><b>${money(v.shops[0].total)}</b> for the cheapest Cardmarket listings${v.shops[0].missing?`, without ${count(v.shops[0].missing)} that ${v.shops[0].missing===1?'has':'have'} none`:''}</span>`:''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${own&&markOwned&&hasCards()?mine():''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
 ${lowNote()}
 ${drawAlerts()}
 ${meta.notes?`<p class="notes">${esc(meta.notes)}</p>`:''}
@@ -1306,7 +1309,7 @@ function drawPicks(){
   const typed=seen.v.rows.some(r=>r.card.types);    // data from an older build has no types
   return pick('deckview','View',Object.entries(VIEWS),deckView)+
     pick('deckgroup','Group by',[...typed?[['type','Card type']]:[],['tag','Custom tag'],['mv','Mana value'],['color','Color'],['','Nothing']],deckGroup)+
-    pick('deckby','Sort by',sorts(),deckBy())+(deckSort.by?pick('deckdir','Order',[['asc','Ascending'],['desc','Descending']],deckSort.dir):'')+currencyPick()+shopPick()+dealPick();
+    pick('deckby','Sort by',sorts(),deckBy())+(deckSort.by?pick('deckdir','Order',[['asc','Ascending'],['desc','Descending']],deckSort.dir):'')+currencyPick()+shopPick()+dealPick()+(seen.own?ownPick():'');
 }
 // The amounts shown in the row, so four copies count as four.
 function sortRows(rows){
@@ -1547,7 +1550,7 @@ ${has?`<p><span class="got">✓ You own ${has.n}:</span> ${esc(some(has.all.map(
 <fieldset><legend>Tags</legend><div class="tagpick">${every.map(t=>`<label><input type="checkbox" data-tagbox="${esc(t)}" data-key="tag ${esc(t)}"${r.tags.some(x=>sameTag(x,t))?' checked':''}><span>${esc(t)}</span></label>`).join('')}</div><form id="tagadd"><input id="tagnew" maxlength="30" autocomplete="off" placeholder="New tag, such as Ramp" aria-label="New tag"><button class="btn">Add tag</button></form></fieldset>
 <h3>Version</h3><p class="sub">${r.any?`The cheapest version is used: ${esc(version(r.card))}.`:`${esc(version(r.card))}.`}</p>
 <div class="vertop"><button class="btn" data-ver="" data-key="ver" aria-pressed="${r.any}">Use the cheapest</button>${all.length>8?`<input id="verfind" type="search" autocomplete="off" placeholder="Find a set" aria-label="Find a version by set" value="${esc(versionFind)}">`:''}</div>
-<ul class="vers scroll">${match.slice(0,60).map(c=>`<li><button data-ver="${esc(c.id)}" data-key="ver ${esc(c.id)}" aria-pressed="${!r.any&&c===r.card}">${picture(c,'small')?`<img src="${picture(c,'small')}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span>${esc(version(c))}${owned(c.id)?`<span class="got"> ✓ You own ${owned(c.id)}</span>`:''}</span><b>${money(c.lo)}</b></button></li>`).join('')}</ul>${match.length>60?`<p class="sub">Showing the 60 cheapest of ${match.length}. Type a set name to find others.</p>`:''}</div></div>`;
+<ul class="vers scroll">${match.slice(0,60).map(c=>`<li><button data-ver="${esc(c.id)}" data-key="ver ${esc(c.id)}" aria-pressed="${!r.any&&c===r.card}">${picture(c,'small')?`<img src="${picture(c,'small')}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span>${esc(version(c))}${markOwned&&owned(c.id)?`<span class="got"> ✓ You own ${owned(c.id)}</span>`:''}</span><b>${money(c.lo)}</b></button></li>`).join('')}</ul>${match.length>60?`<p class="sub">Showing the 60 cheapest of ${match.length}. Type a set name to find others.</p>`:''}</div></div>`;
   });
 }
 function openTag(tag){
@@ -1733,6 +1736,7 @@ $('deckpage').onchange=e=>{
     else{noBasics=e.target.checked;store.set('nobasics',noBasics);swapSay=''}
     drawDecks();drawFound();$(id)?.focus({preventScroll:true});    // the box was drawn again
   }
+  if(id==='markowned'){markOwned=e.target.checked;store.set('markowned',markOwned);drawDecks()}
   if(id==='deckview'){deckView=value;store.set('deckview',value);drawDecks()}
   if(id==='deckgroup'){deckGroup=value;store.set('deckgroup',value);drawDecks()}
   if(id==='deckby')sortDeck(value,firstDir(value));
@@ -2072,7 +2076,7 @@ const owned=id=>Math.max(0,account?.cards[id]??0);
 let ownNames=null,ownFrom=null;    // ownFrom: the cards that ownNames was made from
 const ownKey=name=>fold(oneName(name));
 function ownedAs(name){
-  if(!account)return null;
+  if(!account||!markOwned)return null;
   if(ownFrom!==account.cards){
     ownNames=new Map();ownFrom=account.cards;
     for(const{c,n}of ownedRows().rows){
