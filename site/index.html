@@ -888,12 +888,60 @@ function readDeck(text){
     const prices=SHOPS.map((_,i)=>cheapest(i)),card=found.reduce(cheaper);
     // The cheapest version may have another name printed on it, so show the cheapest with the real one.
     const face=want.set&&ok?card:found.filter(c=>!c.ver.includes('n')).sort(byPrice)[0]??card;
-    rows.push({line:at,face,tags,name:card.name,types:card.types,info:facts?.get(card.name),qty:want.qty,part:where,card,at:prices,free:noBasics&&BASIC.test(card.name),ok,any:!want.set||!ok});
+    rows.push({line:at,face,tags,name:card.name,types:card.types,info:facts?.get(card.name),qty:want.qty,part:where,card,found,at:prices,free:noBasics&&BASIC.test(card.name),ok,any:!want.set||!ok});
   }
   const sum=f=>rows.reduce((t,r)=>r.part==='Maybeboard'?t:t+r.qty*f(r),0);
   const paid=f=>sum(r=>r.free?0:f(r));
   return{rows,bad,ends,n:sum(()=>1),free:sum(r=>r.free?1:0),best:paid(r=>r.card.lo<Infinity?r.card.lo:0),unpriced:paid(r=>r.card.lo<Infinity?0:1),    // unpriced: cards that no ticked shop has
     shops:SHOPS.map((_,i)=>({total:paid(r=>r.at[i]?.v[i]??0),missing:paid(r=>r.at[i]?0:1)}))};
+}
+// What a deck cost when its cards were last changed is saved with it as "saved". The visitor can change the shops, the
+// currency and the other choices later, so it has the cost in dollars for each choice of shops, and that day's exchange
+// rates. Each cost is [other cards, basic lands, other cards without a price, basic lands without one].
+const counted=v=>v.rows.filter(r=>r.part!=='Maybeboard');
+const shopKey=ticked=>SHOPS.filter((_,i)=>ticked(i)).map(([k])=>k).join('+');
+function costNow(v){
+  const rows=counted(v),usd=(p,i)=>p==null?Infinity:p/data.rates[SHOPS[i][2]];
+  const costs=(raw,has)=>{
+    const lowest=rows.map(r=>SHOPS.map((_,i)=>r.found.reduce((a,c)=>Math.min(a,usd(raw(c,i),i)),Infinity))),out={};
+    for(let set=1;set<2**SHOPS.length;set++){
+      const ticked=i=>!!(set>>i&1),sum=[0,0,0,0];
+      if(!SHOPS.every((_,i)=>!ticked(i)||has(i)))continue;
+      rows.forEach((r,n)=>{
+        const p=Math.min(...lowest[n].filter((_,i)=>ticked(i))),basic=BASIC.test(r.card.name)?1:0;
+        if(p<Infinity)sum[basic]+=p*r.qty;else sum[2+basic]+=r.qty;
+      });
+      out[shopKey(ticked)]=sum.map(x=>Math.round(x*1e4)/1e4);
+    }
+    return out;
+  };
+  return{at:Date.now(),rates:{EUR:data.rates.EUR,DKK:data.rates.DKK},usual:costs((c,i)=>c.raw[i],()=>true),
+    ...lows&&{low:costs((c,i)=>lows.shops[SHOPS[i][0]].low[c.i],i=>!!lows.shops[SHOPS[i][0]])}};
+}
+// The deck with today's cost, if its cards differ from those in the text it had before. Tags, the description and the
+// format don't change what it costs, so the saved cost stays.
+function withCost(deck,was){
+  if(!data)return deck;
+  const v=readDeck(deck.text),cardsOf=v=>counted(v).map(r=>[r.card.id,r.qty,r.any].join()).sort().join('|');
+  if(was!=null&&cardsOf(readDeck(was))===cardsOf(v))return deck;
+  const{saved,...rest}=deck;
+  return counted(v).length?{...rest,saved:costNow(v)}:rest;
+}
+// The saved cost with the choices that are made now, or null when it was not saved for them.
+function costThen({saved}){
+  const same=!usingLow||SHOPS.every((_,i)=>!on[i]||lowAt(i)),sum=same&&saved?.[usingLow?'low':'usual']?.[shopKey(i=>on[i])];
+  if(!sum)return null;
+  const[rest,basics,none,noneBasic]=sum;
+  return{total:(rest+(noBasics?0:basics))*(cur==='USD'?1:saved.rates[cur]),missing:none+(noBasics?0:noneBasic),
+    day:new Date(saved.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+}
+const costMove=(then,now)=>{const by=now-then;return Math.abs(by)<.005?'':`<span class="${by>0?'up':'down'}">${by>0?'▲':'▼'} ${money(Math.abs(by))}${then>=.005?` (${Math.abs(by/then*100).toFixed(1)}%)`:''}</span>`};
+function sinceEdit(deck,v){
+  if(!counted(v).length||useLows&&!lows&&!lowsFailed)return'';
+  const then=costThen(deck);
+  if(!then)return`<span class="sub">${deck.saved?'The price at the last edit was not saved for the cheapest listings':'The price at the last edit will show here after the next change to the cards'}</span>`;
+  const more=v.unpriced-then.missing;
+  return`<span><b>${money(then.total)}</b> at the last edit, ${then.day}. ${costMove(then.total,v.best)||'No change'} since${more?`, but ${count(Math.abs(more))} ${more>0?`no longer ${more===1?'has':'have'} a price`:`had no price then`}`:''}</span>`;
 }
 // The deck builder changes one line of the list at a time and leaves the rest as the person wrote it.
 // The format and the description are comment lines in the same list, so public decks have them too:
@@ -911,21 +959,23 @@ function deckMeta(text){
   return{format,code:code||'',notes:notes.join('\n'),body:body.join('\n').trim()};
 }
 const withMeta=(body,{format,notes})=>[...format?['// Format: '+format]:[],...notes.trim()?notes.trim().split(/\r?\n/).map(l=>'//> '+l):[],...body?[body]:[]].join('\n');
-// The earlier versions of the open deck, for undo. They are forgotten when the deck is left.
+// The earlier versions of the open deck, for undo, each with the cost that was saved for it. They are forgotten when the deck is left.
 let past=[],future=[];
-async function changeText(id,text,step){
+const textAndCost=({text,saved})=>({text,...saved&&{saved}});
+async function changeText(id,text,step,saved){
   text=text.trim()||EMPTY;
-  const was=decks[id].text;
+  const deck=decks[id],was=deck.text;
   shareProblem=text.length>MAXDECK?'This deck list is full, so the last change was not saved.':'';
   if(!shareProblem&&text!==was){
-    if(step!=='undo')past.push(was);
+    if(step!=='undo')past.push(textAndCost(deck));
     if(!step)future=[];
-    await saveDeck(id,{...decks[id],text});
+    const{saved:_,...rest}=deck;
+    await saveDeck(id,step?{...rest,...textAndCost({text,saved})}:withCost({...deck,text},was));
   }
   drawDecks();
 }
-function undo(){const text=past.pop();if(text!=null){future.push(decks[openId()].text);changeText(openId(),text,'undo')}}
-function redoDeck(){const text=future.pop();if(text!=null)changeText(openId(),text,'redo')}
+function undo(){const to=past.pop();if(to){future.push(textAndCost(decks[openId()]));changeText(openId(),to.text,'undo',to.saved)}}
+function redoDeck(){const to=future.pop();if(to)changeText(openId(),to.text,'redo',to.saved)}
 const openId=()=>place.slice(6);    // the person's own deck that is on the page
 const lines=id=>decks[id].text.split(/\r?\n/);
 function setLine(id,at,line){const all=lines(id);line==null?all.splice(at,1):all[at]=line;return changeText(id,all.join('\n'))}
@@ -996,9 +1046,9 @@ const secret=()=>[...crypto.getRandomValues(new Uint8Array(20))].map(b=>(b%36).t
 // Making a deck private removes its public copy, so the old link stops working for good.
 let shareProblem='';
 async function setPublic(id,on){
-  const{name,text}=decks[id];
+  const{share,...deck}=decks[id];
   shareProblem='';
-  await saveDeck(id,on?{name,text,share:secret()}:{name,text},e=>{
+  await saveDeck(id,on?{...deck,share:secret()}:deck,e=>{
     console.error(e);
     shareProblem=e.code==='permission-denied'?'Public decks are not set up on this site yet, so nothing was changed.':'That did not work, so nothing was changed. Check your connection and try again.';
     drawDecks();
@@ -1093,7 +1143,7 @@ const cardColors=r=>[...'WUBRG'].filter(c=>costSymbols(r.info?.cost).some(s=>s.s
 let newest='';    // the deck that was just made, which is removed again if it is left untouched
 async function newDeck(text){
   const id=newDeckId(),format=store.get('deckformat','Commander');
-  await saveDeck(id,{name:'New deck',text:text??(format?'// Format: '+format:EMPTY)});
+  await saveDeck(id,withCost({name:'New deck',text:text??(format?'// Format: '+format:EMPTY)}));
   if(text==null)newest=id;
   location.hash='deck-'+id;
   return id;
@@ -1134,8 +1184,9 @@ ${all.length?deckRows(all,'deck'):'<p class="empty">Press New deck to build one 
 function deckRows(all,to){
   return`<ul class="decks">${all.map(([id,d])=>{
     const v=readDeck(d.text),{format}=deckMeta(d.text),face=v.rows.find(r=>r.part==='Commander')??v.rows.reduce((a,r)=>!a||rowCost(r)/r.qty>rowCost(a)/a.qty?r:a,null);
+    const then=costThen(d),moved=then&&then.missing===v.unpriced?costMove(then.total,v.best):'';
     const colors=[...'WUBRG'].filter(c=>v.rows.some(r=>r.part!=='Maybeboard'&&r.info?.identity.includes(c))),img=picture(face?.face,'small');
-    return`<li><a href="#${to}-${esc(id)}">${img?`<img src="${img}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span class="what"><b>${esc(d.name)}</b><span class="sub">${[format,count(v.n),...v.bad.length?[count(v.bad.length,'line')+' not found']:[],...d.share?['public']:[]].filter(Boolean).map(esc).join(', ')}</span>${colors.length?`<span class="cost">${colors.map(pip).join('')}</span>`:''}</span><span class="worth"><b>${money(v.best)}</b><span class="sub">${fromShops()}${v.free?',<br>basic lands left out':''}${v.unpriced?`,<br>without ${count(v.unpriced)}`:''}</span></span></a></li>`}).join('')}</ul>`;
+    return`<li><a href="#${to}-${esc(id)}">${img?`<img src="${img}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span class="what"><b>${esc(d.name)}</b><span class="sub">${[format,count(v.n),...v.bad.length?[count(v.bad.length,'line')+' not found']:[],...d.share?['public']:[]].filter(Boolean).map(esc).join(', ')}</span>${colors.length?`<span class="cost">${colors.map(pip).join('')}</span>`:''}</span><span class="worth"><b>${money(v.best)}</b><span class="sub">${fromShops()}${v.free?',<br>basic lands left out':''}${v.unpriced?`,<br>without ${count(v.unpriced)}`:''}</span>${moved?`<span class="sub">${moved} since ${then.day}</span>`:''}</span></a></li>`}).join('')}</ul>`;
 }
 
 // ---- One deck. The frame is made once, so typing and scrolling are not disturbed, and the parts in
@@ -1195,7 +1246,7 @@ function drawHead(){
   return`<a class="back" href="#${own?'decks':'publicdecks'}">${own?'All decks':'All public decks'}</a>
 <div class="dtop">${own?`<label class="dname">Deck name<input id="dname" maxlength="60" autocomplete="off" value="${esc(deck.name)}"></label>`:`<h2>${esc(deck.name)}</h2>`}
 <div>${own?pick('dformat','Format',[['','No format'],...formats.map(f=>[f,f])],shared)+(account?pick('deckwho','Who can see it',[['','Private'],['1','Public']],deck.share?'1':''):''):''}</div></div>
-<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${on.filter(Boolean).length>1?SHOPS.map(([,n],i)=>{const{total,missing}=v.shops[i];return lowAt(i)&&(missing||total>v.best+.004)?`<span><b>${money(total)}</b> for the cheapest ${n} listings${missing?`, without ${count(missing)} that ${missing===1?'has':'have'} none`:''}</span>`:''}).join(''):''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${own&&markOwned&&hasCards()?mine():''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
+<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${own?sinceEdit(deck,v):''}${on.filter(Boolean).length>1?SHOPS.map(([,n],i)=>{const{total,missing}=v.shops[i];return lowAt(i)&&(missing||total>v.best+.004)?`<span><b>${money(total)}</b> for the cheapest ${n} listings${missing?`, without ${count(missing)} that ${missing===1?'has':'have'} none`:''}</span>`:''}).join(''):''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${own&&markOwned&&hasCards()?mine():''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
 ${lowNote()}
 ${drawAlerts()}
 ${meta.notes?`<p class="notes">${esc(meta.notes)}</p>`:''}
@@ -1785,7 +1836,7 @@ function openPending(){
 }
 async function cloneDeck(){
   const id=newDeckId(),{name,text}=seen.deck;
-  await saveDeck(id,{name:(name.slice(0,55)+' copy'),text});
+  await saveDeck(id,withCost({name:(name.slice(0,55)+' copy'),text}));
   location.hash='deck-'+id;
 }
 $('deckpage').onchange=e=>{
