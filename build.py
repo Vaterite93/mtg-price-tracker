@@ -59,22 +59,29 @@ TAG_FILES = "https://api.scryfall.com/bulk-data"
 # What is in a Play Booster, from one MTGJSON file per set. They began with Karlov Manor.
 SET_DIR = "sets"
 PLAY_SINCE = "2024-02-01"
-TCG_BOXES = "https://tcgcsv.com/tcgplayer/1/{}/prices"     # one file per set
-BOX_PRICES = {
-    "cardmarket-guide.json": "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json",
-    "cardkingdom-sealed.json": "https://api.cardkingdom.com/api/sealed_pricelist",
-}
+
+# What copies are for sale for, and what the booster boxes cost. MTGJSON has neither.
+CM_GUIDE = "cardmarket-guide.json"
+CM_GUIDE_URL = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json"
+# TCGCSV copies TCGplayer's prices once a day, in one file per set. It asks sites not to fetch the same day
+# twice, to pause between files and to say which program is asking: https://tcgcsv.com/docs
+TCG_PRICES = "tcgplayer.json"
+TCGCSV = "https://tcgcsv.com/"
+TCG_PAUSE = .15       # seconds
+TCG_MISSES = 10       # give up when more sets than this fail
 PLAY_TYPES = {"core", "expansion", "masters", "draft_innovation"}
 
 # Order matters: the website reads price arrays in this order.
-SHOPS = [("cm", "cardmarket", "EUR"), ("tcg", "tcgplayer", "USD"), ("ck", "cardkingdom", "USD")]
+SHOPS = [("cm", "cardmarket", "EUR"), ("tcg", "tcgplayer", "USD")]
+# Not on the website. With only two prices that disagree, nothing shows which one is wrong, so
+# Card Kingdom's are read to find the wrong ones and then thrown away.
+WITNESS = ("ck", "cardkingdom", "USD")
+PROVIDERS = [*SHOPS, WITNESS]
 FINISHES = {"normal": "n", "foil": "f", "etched": "e"}
 LINKS = {
     ("cm", "n"): ["cardmarket"], ("cm", "f"): ["cardmarket"], ("cm", "e"): ["cardmarket"],
     ("tcg", "n"): ["tcgplayer"], ("tcg", "f"): ["tcgplayer"],
     ("tcg", "e"): ["tcgplayerEtched", "tcgplayer"],
-    ("ck", "n"): ["cardKingdom"], ("ck", "f"): ["cardKingdomFoil"],
-    ("ck", "e"): ["cardKingdomEtched"],
 }
 
 # Foils with their own look. Any promo type ending in "foil" counts too.
@@ -130,8 +137,9 @@ def day_number(iso):
     return (dt.date.fromisoformat(iso) - EPOCH).days
 
 
-def fetch(url, path):
-    print("Downloading", url, flush=True)
+def fetch(url, path, quiet=False):
+    if not quiet:
+        print("Downloading", url, flush=True)
     part = path.with_name(path.name + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "mtg-price-tracker/1.0", "Accept": "*/*"})
     with urllib.request.urlopen(req, timeout=120) as r, open(part, "wb") as f:
@@ -168,63 +176,88 @@ def download(folder):
                 fetch(MTGJSON + name, folder / SET_DIR / name)
             except OSError as e:    # the prices matter more than one set's boosters
                 print("No new booster contents for", s["code"], e)
-    download_box_prices(folder)
+    try:
+        fetch(CM_GUIDE_URL, folder / CM_GUIDE)
+    except OSError as e:
+        print("No listings from Cardmarket:", e)
+        (folder / CM_GUIDE).unlink(missing_ok=True)     # an old price would look like today's
+    try:
+        download_tcgplayer(folder)
+    except Exception as e:
+        print("No listings from TCGplayer:", repr(e))
+        (folder / TCG_PRICES).unlink(missing_ok=True)
 
 
-def download_box_prices(folder):
-    """What the boxes cost. A shop that can't be reached is left out of today's build."""
-    files = [(folder / name, url) for name, url in BOX_PRICES.items()]
-    files += [(folder / SET_DIR / f"{b['set']}-tcg.json", TCG_BOXES.format(b["tcg_group"]))
-              for b in read_boosters(folder / SET_DIR) if b["tcg_group"]]
-    for path, url in files:
+def download_tcgplayer(folder):
+    """Every Magic product at TCGplayer as {product: {finish: [cheapest listing, market price]}}, in one file."""
+    def get(path):
+        time.sleep(TCG_PAUSE)
+        fetch(TCGCSV + path, part, quiet=True)
+        text = part.read_text(encoding="utf-8")
+        part.unlink()
+        return text
+
+    path = folder / TCG_PRICES
+    part = folder / "tcgcsv.json"
+    updated = get("last-updated.txt").strip()
+    if path.exists() and json.loads(path.read_text(encoding="utf-8"))["updated"] == updated:
+        print("Already have TCGplayer's listings of", updated)
+        return
+    groups = json.loads(get("tcgplayer/1/groups"))["results"]
+    print("Downloading TCGplayer's listings for", len(groups), "sets", flush=True)
+    products, missed = {}, 0
+    for group in groups:
         try:
-            fetch(url, path)
+            rows = json.loads(get(f"tcgplayer/1/{group['groupId']}/prices"))["results"]
         except OSError as e:
-            print("No box prices from", url, e)
-            path.unlink(missing_ok=True)    # an old price would look like today's
-        time.sleep(.25)     # TCGCSV asks for a pause between downloads
+            print("  not for", group["name"], e)
+            missed += 1
+            if missed > TCG_MISSES:
+                raise
+            continue
+        for r in rows:
+            finish = "f" if r["subTypeName"] == "Foil" else "n"
+            products.setdefault(str(r["productId"]), {})[finish] = [r.get("lowPrice"), r.get("marketPrice")]
+    path.write_text(json.dumps({"date": updated[:10], "updated": None if missed else updated,   # None: try again next time
+                                "products": products}, separators=(",", ":")), encoding="utf-8")
 
 
-def read_box_prices(folder, boosters):
+def read_shop_files(folder):
+    """The files with listings: Cardmarket's price guide by product, and what download_tcgplayer wrote."""
+    def read(name, empty):
+        path = folder / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else empty
+    return read(CM_GUIDE, {"priceGuides": []}), read(TCG_PRICES, {"products": {}})
+
+
+def add_box_prices(boosters, guide, tcg):
     """Add what each box costs at each shop, in the shop's own currency, in the order of SHOPS."""
-    def records(path, field):
-        return json.loads(path.read_text(encoding="utf-8"))[field] if path.exists() else []
-    trend = {str(r["idProduct"]): r.get("trend")
-             for r in records(folder / "cardmarket-guide.json", "priceGuides")}
-    retail = {str(r["id"]): r.get("price_retail")
-              for r in records(folder / "cardkingdom-sealed.json", "data")}
-    in_stock = {str(r["id"]): r.get("qty_retail", 0) > 0
-                for r in records(folder / "cardkingdom-sealed.json", "data")}
+    trend = {str(r["idProduct"]): r.get("trend") for r in guide["priceGuides"]}
     for b in boosters:
-        market = {str(r["productId"]): r.get("marketPrice")
-                  for r in records(folder / SET_DIR / f"{b['set']}-tcg.json", "results")}
         ids = b.pop("ids")
-        del b["tcg_group"]
-        prices = (trend.get(ids.get("mcmId")), market.get(ids.get("tcgplayerProductId")),
-                  retail.get(ids.get("cardKingdomId")))
-        b["sold_out"] = not in_stock.get(ids.get("cardKingdomId"), True)     # at Card Kingdom
-        b["cost"] = [float(p) if p and float(p) > 0 else None for p in prices]
+        market = tcg["products"].get(ids.get("tcgplayerProductId"), {}).get("n", (None, None))[1]
+        b["cost"] = [float(p) if p and float(p) > 0 else None for p in (trend.get(ids.get("mcmId")), market)]
 
 
-def read_listings(path):
-    """The cheapest copy for sale at Cardmarket, by product and finish, and the day of the file.
+def read_listings(guide, tcg):
+    """The cheapest copy for sale, by product and finish, at each of SHOPS, and the day of each shop's file.
 
-    It can be in any condition and language. MTGJSON has only the price trend.
+    It can be in any condition. MTGJSON has only Cardmarket's price trend and TCGplayer's market price.
     """
-    if not path.exists():
-        return {}, None
-    guide = json.loads(path.read_text(encoding="utf-8"))
-    return ({(str(r["idProduct"]), finish): r[field] for r in guide["priceGuides"]
-             for finish, field in (("n", "low"), ("f", "low-foil")) if r.get(field)},
-            guide["createdAt"][:10])
+    cm = {(str(r["idProduct"]), finish): r[field] for r in guide["priceGuides"]
+          for finish, field in (("n", "low"), ("f", "low-foil")) if r.get(field)}
+    tcg_lows = {(product, finish): low for product, finishes in tcg["products"].items()
+                for finish, (low, _) in finishes.items() if low}
+    return [cm, tcg_lows], [guide.get("createdAt", "")[:10], tcg.get("date", "")]
 
 
-def listing(listings, product, finish, now, rates):
-    """A card's cheapest listing at Cardmarket, or None when the shops' prices show it to be a mistake."""
+def listing(listings, numbers, finish, currency, now, rates):
+    """A card's cheapest listing at one shop, or None when the shops' prices show it to be a mistake."""
     # An etched card is a product of its own, which can have its price as either finish.
-    price = next((p for f in ("fn" if finish == "e" else finish) if (p := listings.get((product, f)))), None)
+    price = next((p for number in numbers for f in ("fn" if finish == "e" else finish)
+                  if (p := listings.get((number, f)))), None)
     usual = [p / rates[c] for p, (_, _, c) in zip(now, SHOPS) if p]
-    if price and min(usual) >= WRONG_MIN_USD and price / rates["EUR"] * WRONG_SHOP < min(usual):
+    if price and min(usual) >= WRONG_MIN_USD and price / rates[currency] * WRONG_SHOP < min(usual):
         return None
     return price
 
@@ -260,9 +293,9 @@ def drop_wrong(shops, rates):
     """Remove prices that the other shops show to be wrong, and return which.
 
     Cardmarket is the least reliable, so one other shop is enough to rule its
-    price out. TCGplayer and Card Kingdom need both other shops against them.
+    price out. TCGplayer and Card Kingdom need both others against them.
     """
-    usd = {s: {d: p / rates[c] for d, p in shops[s].items()} for s, _, c in SHOPS if shops.get(s)}
+    usd = {s: {d: p / rates[c] for d, p in shops[s].items()} for s, _, c in PROVIDERS if shops.get(s)}
     wrong = []
     for shop, mine in usd.items():
         others = [days for s, days in usd.items() if s != shop]
@@ -314,13 +347,13 @@ def read_prices(path, rates, min_usd):
         for uuid, formats in ijson.kvitems(f, "data", use_float=True):
             paper = formats.get("paper") or {}
             items = {}
-            for shop, provider, currency in SHOPS:
+            for shop, provider, currency in PROVIDERS:
                 listing = paper.get(provider)
                 if not listing:
                     continue
                 if listing.get("currency", currency) != currency:
                     raise SystemExit(f"{provider} is now priced in {listing['currency']}, "
-                                     f"expected {currency}. Update SHOPS in build.py.")
+                                     f"expected {currency}. Update PROVIDERS in build.py.")
                 for finish, points in (listing.get("retail") or {}).items():
                     if finish not in FINISHES or not points:
                         continue
@@ -330,6 +363,7 @@ def read_prices(path, rates, min_usd):
                         items.setdefault(FINISHES[finish], {})[shop] = days
             for finish, shops in items.items():
                 wrong = drop_wrong(shops, rates)
+                shops.pop(WITNESS[0], None)
                 if any(p / rates[c] >= min_usd
                        for s, _, c in SHOPS for p in shops.get(s, {}).values()):
                     # Thin now rather than at the end, to save memory.
@@ -504,6 +538,15 @@ def face_text(card):
             card.get("text") or "", stats]
 
 
+def products(ids):
+    """The product numbers a card can have at each shop, by shop and finish, best first."""
+    cm, tcg = ids.get("mcmId"), ids.get("tcgplayerProductId")
+    # TCGplayer sells some foils, such as surge foils, as a product of their own.
+    return {("cm", "n"): [cm], ("cm", "f"): [cm], ("cm", "e"): [cm],
+            ("tcg", "n"): [tcg], ("tcg", "f"): [tcg, ids.get("tcgplayerAlternativeFoilProductId")],
+            ("tcg", "e"): [ids.get("tcgplayerEtchedProductId", tcg)]}
+
+
 def read_cards(path, wanted, released, kinds):
     """The printings with a price, and for each card name among them deck_facts and rules_of its faces."""
     cards, facts, halves, rules, backs, others = {}, {}, {}, {}, {}, {}
@@ -517,7 +560,7 @@ def read_cards(path, wanted, released, kinds):
                     "name": c["name"], "set": c["setCode"], "number": c.get("number", ""),
                     "rarity": c.get("rarity", ""), "urls": c.get("purchaseUrls") or {},
                     "scryfall": (c.get("identifiers") or {}).get("scryfallId", ""),
-                    "cardmarket": (c.get("identifiers") or {}).get("mcmId", ""),
+                    "products": products(c.get("identifiers") or {}),
                     "versions": versions(c, released.get(c["setCode"], "")),
                     "types": "".join(k for t, k in TYPES.items() if t in (c.get("types") or [])),
                     "faces": [face_text(c)], "others": c.get("otherFaceIds") or [],
@@ -679,7 +722,7 @@ def read_boosters(folder):
                 topper = average_pack(packs["box-topper"])
         found.append({"set": data["code"], "name": data["name"], "date": data.get("releaseDate") or "",
                       "packs": size, "cards": average_pack(packs["play"]), "topper": topper,
-                      "ids": box.get("identifiers") or {}, "tcg_group": data.get("tcgplayerGroupId")})
+                      "ids": box.get("identifiers") or {}})
     return found
 
 
@@ -777,10 +820,12 @@ def build(source, site, min_usd, sample):
     recover(data_dir)
     rates = read_rates(source / "ecb.xml")
     boosters = read_boosters(source / SET_DIR)
-    read_box_prices(source, boosters)
+    guide, tcg = read_shop_files(source)
+    add_box_prices(boosters, guide, tcg)
     print(f"{len(boosters)} sets with Play Boosters, "
           f"{sum(any(b['cost']) for b in boosters)} with a box price")
-    listings, listed_on = read_listings(source / "cardmarket-guide.json")
+    listings, listed_on = read_listings(guide, tcg)
+    del guide, tcg
     print("Reading prices", flush=True)
     prices, dropped, latest = read_prices(source / "AllPrices.json.gz", rates, min_usd)
     print(f"{len(prices)} prices to match with cards", flush=True)
@@ -812,7 +857,7 @@ def build(source, site, min_usd, sample):
     shutil.rmtree(new, ignore_errors=True)
     (new / "h").mkdir(parents=True)
     compact = {"ensure_ascii": False, "separators": (",", ":")}
-    rows, older, lows = [], {span: [] for span in SPANS}, []
+    rows, older, lows = [], {span: [] for span in SPANS}, [[] for _ in SHOPS]
     old_prices = zipfile.ZipFile(source / OLD_PRICES) if (source / OLD_PRICES).exists() else None
     old_names = set(old_prices.namelist()) if old_prices else set()
     for name, keys in itertools.groupby(sorted(items), key=lambda k: k[:3]):
@@ -837,7 +882,8 @@ def build(source, site, min_usd, sample):
                          [change(shops.get(s, {}), latest, 7) for s, _, _ in SHOPS],
                          [change(shops.get(s, {}), latest, 30) for s, _, _ in SHOPS], special, far[90],
                          c["types"]])
-            lows.append(listing(listings, c["cardmarket"], finish, now, rates))
+            for low, at_shop, (s, _, currency) in zip(lows, listings, SHOPS):
+                low.append(listing(at_shop, c["products"][s, finish], finish, currency, now, rates))
             for span in SPANS:
                 older[span].append(far[span])
             days = thin(shops, latest, rates)
@@ -862,12 +908,13 @@ def build(source, site, min_usd, sample):
     }, **compact), encoding="utf-8")
     # In the same order as "cards", and apart from them because most visits don't need it.
     (new / "older.json").write_text(json.dumps(older, **compact), encoding="utf-8")
-    # Also in that order. Without today's file from Cardmarket, the website says that it has no listings.
-    print(f"  {sum(p is not None for p in lows)} cheapest listings at Cardmarket")
-    if any(lows):
-        (new / "listings.json").write_text(json.dumps({
-            "date": listed_on, "prices": (EPOCH + dt.timedelta(latest)).isoformat(), "low": lows,
-        }, **compact), encoding="utf-8")
+    # Also in that order, for each shop. A shop without today's file is left out, and the website says so.
+    for (_, provider, _), low in zip(SHOPS, lows):
+        print(f"  {sum(p is not None for p in low)} cheapest listings at {provider}")
+    (new / "listings.json").write_text(json.dumps({
+        "prices": (EPOCH + dt.timedelta(latest)).isoformat(),
+        "shops": {s: {"date": day, "low": low} for (s, _, _), day, low in zip(SHOPS, listed_on, lows) if any(low)},
+    }, **compact), encoding="utf-8")
     # Only the deck pages need this. Cards share few combinations of formats, so those are numbered.
     listed = {r[1] for r in rows}
     legal = sorted({f[4] for n, f in facts.items() if n in listed})

@@ -25,7 +25,7 @@ def main():
     dates = [(today - dt.timedelta(i)).isoformat() for i in range(89, -1, -1)]
     names = [f"{a} {b}" for a in FIRST for b in LAST]
     rnd.shuffle(names)
-    prices, cards, guide = {}, {}, []
+    prices, cards, guide, listed = {}, {}, [], {}
     for i, name in enumerate(names[:64]):
         uid = str(uuid.UUID(int=rnd.getrandbits(128), version=4))
         color = rnd.choice("WUBRG")
@@ -34,7 +34,7 @@ def main():
             "name": name, "setCode": rnd.choice(list(SETS)), "number": str(i + 1),
             "rarity": rnd.choice(["rare", "mythic", "uncommon"]), "purchaseUrls": {},
             "types": types, "type": " ".join(types), **({"power": "2", "toughness": "3"} if "Creature" in types else {}),
-            "identifiers": {"mcmId": str(i + 1)}, "text": rnd.choice(RULES), "manaCost": f"{{{i % 5}}}{{{color}}}", "manaValue": i % 5 + 1,
+            "identifiers": {"mcmId": str(i + 1), "tcgplayerProductId": str(i + 1)}, "text": rnd.choice(RULES), "manaCost": f"{{{i % 5}}}{{{color}}}", "manaValue": i % 5 + 1,
             "colorIdentity": [color], "legalities": {"commander": "Legal", "modern": rnd.choice(["Legal", "Banned"])},
         }
         base = rnd.lognormvariate(2.6, 0.9)
@@ -59,6 +59,9 @@ def main():
             low = {field: round(retail[finish][dates[-1]] * rnd.uniform(.4, .95), 2)
                    for finish, field in (("normal", "low"), ("foil", "low-foil")) if finish in retail}
             guide.append({"idProduct": i + 1, **low})
+        if retail := paper.get("tcgplayer", {}).get("retail"):
+            listed[str(i + 1)] = {finish[0]: [round(days[dates[-1]] * rnd.uniform(.5, 1.05), 2), days[dates[-1]]]
+                                  for finish, days in retail.items()}
     for fname, data in (("AllPrices", prices), ("AllIdentifiers", cards),
                         ("SetList", [{"code": k, "name": v} for k, v in SETS.items()])):
         with gzip.open(OUT / f"{fname}.json.gz", "wt", encoding="utf-8") as f:
@@ -72,8 +75,7 @@ def main():
                               "foil": sheet(True, uncommon=8, rare=2, mythic=1)}}
         box = {"category": "booster_box", "subtype": "play", "contents": {"sealed": [{"count": 30, "name": "Play Booster Pack"}]},
                "identifiers": {"tcgplayerProductId": code}}
-        (OUT / "sets" / f"{code}-tcg.json").write_text(json.dumps(
-            {"results": [{"productId": code, "marketPrice": round(rnd.uniform(1500, 3500), 2)}]}))
+        listed[code] = {"n": [None, round(rnd.uniform(1500, 3500), 2)]}
         with gzip.open(OUT / "sets" / f"{code}.json.gz", "wt", encoding="utf-8") as f:
             json.dump({"data": {"code": code, "name": name, "releaseDate": today.isoformat(),
                                 "booster": {"play": booster}, "sealedProduct": [box]}}, f)
@@ -81,6 +83,7 @@ def main():
         '<Envelope><Cube><Cube><Cube currency="USD" rate="1.15"/>'
         '<Cube currency="DKK" rate="7.46"/></Cube></Cube></Envelope>')
     (OUT / "cardmarket-guide.json").write_text(json.dumps({"createdAt": today.isoformat(), "priceGuides": guide}))
+    (OUT / "tcgplayer.json").write_text(json.dumps({"date": dates[-2], "products": listed}))
     print("Wrote", OUT)
 
 

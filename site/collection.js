@@ -53,7 +53,7 @@ export const writeCsv=(rows,currency)=>[
 
 // shops: the total at each shop, and how many copies it has no price for.
 export function worth(rows){
-  const t={copies:0,best:0,unpriced:0,shops:[0,1,2].map(()=>({total:0,missing:0})),change:null};
+  const t={copies:0,best:0,unpriced:0,shops:(rows[0]?.c.v??[]).map(()=>({total:0,missing:0})),change:null};
   let now=0,then=0;
   for(const{c,n}of rows){
     t.copies+=n;
