@@ -51,15 +51,17 @@ export const writeCsv=(rows,currency)=>[
   ...rows.map(({c,n})=>[n,c.name,c.set,c.setName,c.num,{n:'nonfoil',f:'foil',e:'etched'}[c.fin],c.sf,c.lo<Infinity?Math.round(c.lo*100)/100:'',currency]),
 ].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
 
-// shops: the total at each shop, and how many copies it has no price for.
-export function worth(rows){
-  const t={copies:0,best:0,unpriced:0,shops:(rows[0]?.c.v??[]).map(()=>({total:0,missing:0})),change:null};
+// shops: the total at each shop, and how many copies it has no price for. changeOf: gives the change of a card in
+// percent, or nothing. change: the same for all the cards that have one, which is compared copies.
+export function worth(rows,changeOf){
+  const t={copies:0,best:0,unpriced:0,shops:(rows[0]?.c.v??[]).map(()=>({total:0,missing:0})),change:null,compared:0};
   let now=0,then=0;
   for(const{c,n}of rows){
     t.copies+=n;
     if(c.lo<Infinity)t.best+=c.lo*n;else t.unpriced+=n;
     c.v.forEach((v,i)=>{if(v==null)t.shops[i].missing+=n;else t.shops[i].total+=v*n});
-    if(c.d30!=null&&c.lo<Infinity){now+=c.lo*n;then+=c.lo*n/(1+c.d30/100)}
+    const by=changeOf(c);
+    if(by!=null&&c.lo<Infinity){now+=c.lo*n;then+=c.lo*n/(1+by/100);t.compared+=n}
   }
   if(then>0)t.change=(now/then-1)*100;
   return t;

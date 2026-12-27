@@ -684,7 +684,7 @@ function showShops(){
 function list(){
   const words=plain($('q').value).split(/\s+/).filter(Boolean),set=$('set').value,fin=$('finish').value,ver=$('ver').value,rar=$('rar').value,span=$('span').value,min=parseFloat($('min').value)||0;
   hits=cards.filter(c=>words.every(w=>c.text.includes(w))&&(!set||c.set===set)&&(!rar||(c.rar||'none')===rar)&&(!fin||c.fin===fin)&&(!ver||(ver==='any'?c.ver:ver==='regular'?!c.ver:c.ver.includes(ver)))&&c.hi>=0&&(onlyWatched?watch.has(c.id):c.hi>=min-.005));
-  const old=older?.[span]&&(far[span]??=older[span].map(average)),chg=span==='7'?c=>c.d7:span==='30'?c=>c.d30:c=>old?.[c.i];
+  const old=farChanges(span),chg=changeOver(span);
   const key=$('sort').value,sign=$('dir').value==='asc'?1:-1,shop=SHOPS.findIndex(([k])=>k===key);
   const by=shop>=0?c=>c.v[shop]:{price:c=>c.hi,gap:c=>c.gap,chg,trend:trendRank}[key];
   // Cards with no value to sort by go last in both directions.
@@ -703,14 +703,23 @@ ${on.filter(Boolean).length>1?`<td data-l="Gap">${c.gap==null?'<span class="none
 }
 const redo=()=>{shown=100;list();if($('span').value>30)loadOlder()};
 // Long changes are in their own file, fetched the first time they are asked for.
-let older=null,far={},olderNote='Loading older prices';
+let older=null,far={},olderNote='Loading older prices',olderFailed=false;
+const farChanges=span=>older?.[span]&&(far[span]??=older[span].map(average));
+// How to get the change of a card over a number of days, in percent. It gives nothing when there is no price from then.
+function changeOver(span){
+  if(+span===7)return c=>c.d7;
+  if(+span===30)return c=>c.d30;
+  const old=farChanges(span);
+  return c=>old?.[c.i];
+}
 async function loadOlder(){
   if(older||loadOlder.busy)return;
   loadOlder.busy=true;
   try{const r=await fetch('data/older.json');if(!r.ok)throw 0;older=await r.json()}
-  catch{olderNote='The older prices did not load. Reload the page to try again.'}
+  catch{olderFailed=true;olderNote='The older prices did not load. Reload the page to try again.'}
   loadOlder.busy=false;
   list();
+  if(place==='#collection')drawCollection();
 }
 async function getHistory(name){
   let r=await fetch(`data/h/${name}.json.gz`);
@@ -2188,8 +2197,8 @@ $('boxpage').onchange=e=>{
 // can be seen by anyone who uses it.
 const onCollection=()=>/^#(collection|scan)$/.test(place);
 const MAXOWN=10000;    // a Firestore document holds 1 MB and 40,000 index entries, and each printing takes two
-const SORTS={worth:'Most valuable',name:'Name',n:'Most copies',up:'Biggest rise, 30 days',down:'Biggest fall, 30 days'};
-let C=null,collFailed=false,byId=null,collFind='',collSet='',collSort=store.get('collsort','worth'),collShown=60,importing=false,importText='',collSay='',collBack=null;    // C: collection.js
+const SORTS={worth:'Most valuable',name:'Name',n:'Most copies',up:'Biggest rise',down:'Biggest fall'};
+let C=null,collFailed=false,byId=null,collFind='',collSet='',collSort=store.get('collsort','worth'),collSpan=SPAN[store.get('collspan',30)]?+store.get('collspan',30):30,collShown=60,importing=false,importText='',collSay='',collBack=null;    // C: collection.js
 const cardById=id=>(byId??=new Map(cards.map(c=>[c.id,c]))).get(id);
 const owned=id=>Math.max(0,account?.cards[id]??0);
 // The same by name, for decks: {n: copies of any version, all: [{c, n}]}. Tokens, art cards and other printings that
@@ -2244,6 +2253,7 @@ function drawCollection(){
   $('collpage').hidden=place!=='#collection';$('scanpage').hidden=place!=='#scan';
   if(place==='#scan')return drawScan();
   if(!C&&!collFailed)import('./collection.js').then(m=>{C=m;drawDecks()},e=>{console.error(e);collFailed=true;drawDecks()});
+  if(collSpan>30&&data&&account&&!older&&!olderFailed)loadOlder();
   redraw('collpage',()=>{
     const say=t=>`${collTabs()}<h2>My collection</h2><p class="empty" role="status">${t}</p>`;
     if(!data)return say(failed?'The prices did not load. Reload the page to try again.':'Loading prices');
@@ -2251,24 +2261,30 @@ function drawCollection(){
     if(restoring||login==null)return say('Getting your account.');
     if(!account)return`${collTabs()}<h2>My collection</h2>${signedIn?`<p class="bad" role="alert">${UNREACHED}</p>`:`<p>Keep track of the cards you own and what they are worth today. Your collection is saved in your account, and nobody else can see it.</p><p><button class="btn main" data-signin>Sign in</button></p><p class="sub">You can <a href="#scan">scan cards</a> to see their prices without signing in.</p>`}`;
     if(!C)return say(collFailed?'The collection did not load. Reload the page to try again.':'Loading your collection');
-    const{rows,gone}=ownedRows(),t=C.worth(rows),sets=[...new Map(rows.map(r=>[r.c.set,r.c.setName]))].sort((a,b)=>collate(a[1],b[1]));
+    const{rows,gone}=ownedRows(),t=C.worth(rows,changeOver(collSpan)),sets=[...new Map(rows.map(r=>[r.c.set,r.c.setName]))].sort((a,b)=>collate(a[1],b[1]));
     if(collSet&&!sets.some(([k])=>k===collSet))collSet='';
     return`${collTabs()}<div class="bar"><h2>My collection</h2><div>${rows.length?shopPick()+pick('collcur','Currency',['USD','EUR','DKK'].map(c=>[c,c]),cur):''}<button class="btn" data-import aria-expanded="${importing}">Import a list</button>${rows.length?'<button class="btn" data-csv>Download</button>':''}<a class="btn main" href="#scan">Scan cards</a></div></div>
 <p class="sub">Only you can see your collection.</p>
 ${importing?`<form id="collform"><label>One card per line, or a CSV file from Moxfield, ManaBox, Archidekt or this site<textarea id="colltext" spellcheck="false" placeholder="4 Lightning Bolt (2XM) 117&#10;1 Sol Ring (C21) 263 *F*">${esc(importText)}</textarea></label><div class="dacts"><button class="btn main">Add to collection</button><label class="btn filebtn">Choose a file<input type="file" id="collfile" accept=".csv,.txt,text/csv,text/plain"></label></div></form>`:''}
 ${collSay?`<div class="note calm" role="status">${collSay}${collBack?' <button class="btn" data-back>Undo</button>':''}</div>`:''}
 ${gone?`<p class="sub">${count(gone)} in your collection ${gone===1?'has':'have'} no price at any shop today, so ${gone===1?'it is':'they are'} not shown. ${gone===1?'It is':'They are'} still saved.</p>`:''}
-${rows.length?`<div class="totals"><div style="--c:var(--ink)">${on.every(Boolean)?'Cheapest shop for each card':'Cheapest ticked shop'}<b>${money(t.best)}</b><span class="sub">${count(t.copies)}${t.change==null?'':`, ${pct(t.change)} in 30 days`}</span></div>${SHOPS.map(([k,n],i)=>on[i]?`<div style="--c:var(--${k})">${n}<b>${money(t.shops[i].total)}</b><span class="sub">${t.shops[i].missing?`${count(t.shops[i].missing)} without a price`:'All cards'}</span></div>`:'').join('')}</div>
-<div class="dtools"><label class="dfind">Find in your collection<input id="collfind" type="search" autocomplete="off" value="${esc(collFind)}"></label>${pick('collset','Set',[['','All sets'],...sets],collSet)}${pick('collsort','Sort by',Object.entries(SORTS),collSort)}</div>
+${rows.length?`<div class="totals"><div style="--c:var(--ink)">${on.every(Boolean)?'Cheapest shop for each card':'Cheapest ticked shop'}<b>${money(t.best)}</b><span class="sub">${count(t.copies)}</span><span class="sub">${collMove(t)}</span></div>${SHOPS.map(([k,n],i)=>on[i]?`<div style="--c:var(--${k})">${n}<b>${money(t.shops[i].total)}</b><span class="sub">${t.shops[i].missing?`${count(t.shops[i].missing)} without a price`:'All cards'}</span></div>`:'').join('')}</div>
+<div class="dtools"><label class="dfind">Find in your collection<input id="collfind" type="search" autocomplete="off" value="${esc(collFind)}"></label>${pick('collset','Set',[['','All sets'],...sets],collSet)}${pick('collspan','Price change since',Object.entries(SPAN).map(([k,n])=>[k,n+' ago']),String(collSpan))}${pick('collsort','Sort by',Object.entries(SORTS),collSort)}</div>
 <div id="colllist">${collList(rows)}</div>`:gone?'':'<p class="empty">Your collection is empty. Scan your cards, import a list, or open any card and press Add to collection.</p>'}`;
   });
 }
+// How the worth of the collection has moved. Cards without a price from back then can't be compared, so it says when some are left out.
+function collMove(t){
+  if(t.change==null)return collSpan>30&&!older?olderNote:`No prices from ${SPAN[collSpan]} ago`;
+  return`${pct(t.change)} over ${SPAN[collSpan]}${t.compared<t.copies?`, counting the ${count(t.compared)} with a price from then`:''}`;
+}
 function collList(rows=ownedRows().rows){
+  const chg=changeOver(collSpan);
   const words=plain(collFind).split(/\s+/).filter(Boolean),hits=rows.filter(({c})=>(!collSet||c.set===collSet)&&words.every(w=>c.text.includes(w)));
-  const total=r=>r.c.lo<Infinity?r.c.lo*r.n:null,by={worth:total,n:r=>r.n,up:r=>r.c.d30,down:r=>r.c.d30==null?null:-r.c.d30}[collSort];
+  const total=r=>r.c.lo<Infinity?r.c.lo*r.n:null,by={worth:total,n:r=>r.n,up:r=>chg(r.c),down:r=>chg(r.c)==null?null:-chg(r.c)}[collSort];
   hits.sort((a,b)=>{const x=by?.(a),y=by?.(b);return(x==null?y==null?0:1:y==null?-1:y-x)||collate(a.c.name,b.c.name)||collate(a.c.id,b.c.id)});
   if(!hits.length)return'<p class="empty">No cards in your collection match.</p>';
-  return`<p class="sub" role="status">${count(hits.length,'different card')}, ${money(hits.reduce((s,r)=>s+(total(r)??0),0))}</p><ul class="mine">${hits.slice(0,collShown).map(({c,n})=>`<li>${smallPic(c)}<div><button class="pv" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(version(c))}</span></div>${stepper(c,n,'own')}<div class="cash"><b>${money(total({c,n}))}</b><span class="sub">${n>1?money(c.lo)+' each, ':''}${pct(c.d30)}</span></div></li>`).join('')}</ul>${hits.length>collShown?'<button class="btn more" data-morecoll>Show 60 more</button>':''}`;
+  return`<p class="sub" role="status">${count(hits.length,'different card')}, ${money(hits.reduce((s,r)=>s+(total(r)??0),0))}</p><ul class="mine">${hits.slice(0,collShown).map(({c,n})=>`<li>${smallPic(c)}<div><button class="pv" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(version(c))}</span></div>${stepper(c,n,'own')}<div class="cash"><b>${money(total({c,n}))}</b><span class="sub">${n>1?money(c.lo)+' each, ':''}${pct(chg(c))}</span></div></li>`).join('')}</ul>${hits.length>collShown?'<button class="btn more" data-morecoll>Show 60 more</button>':''}`;
 }
 const stepper=(c,n,what)=>`<span class="qty"><button data-${what}="${esc(c.id)}" data-by1="-1" data-key="${what}- ${esc(c.id)}" aria-label="${n>1?'One less':'Remove'} ${esc(c.name)}">${n>1?'−':'×'}</button><span>${n}</span><button data-${what}="${esc(c.id)}" data-by1="1" data-key="${what}+ ${esc(c.id)}" aria-label="One more ${esc(c.name)}">+</button></span>`;
 async function tellOwned(changes,text,back){
@@ -2326,6 +2342,7 @@ $('collpage').onchange=async e=>{
   const{id,value,files}=e.target;
   if(id==='collset'){collSet=value;collShown=60;drawCollection()}
   if(id==='collsort'){collSort=value;store.set('collsort',value);collShown=60;drawCollection()}
+  if(id==='collspan'){collSpan=+value;store.set('collspan',collSpan);collShown=60;drawCollection()}
   if(id==='collcur'){$('cur').value=value;$('cur').onchange()}
   if(id==='collfile'&&files[0])importCards(await files[0].text());
 };
