@@ -56,6 +56,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `site/alternatives.js` | Picks cheaper cards by price, format and colors |
 | `site/combos.js` | Finds the combos in a deck |
 | `site/games.js` | Works out the win rates |
+| `site/rules.js` | The text of the Rules page |
 | `site/collection.js` | Reads and writes collection files, and adds up what a collection is worth |
 | `site/scanner.js` | Finds the card in a photo and which card it is; `scan-worker.js` runs it beside the page |
 | `scan_data.py` | Makes the fingerprints of all card pictures that the scanner compares with |
@@ -167,6 +168,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   Card Kingdom's retail price. Cards under $1 are left out of the value unless the visitor picks
   every card, because they add up to a lot but are hard to sell. The boxes can be shown for one
   shop, and pressing a set lists its cards with their prices, pull rates and share of the value. When one can't be downloaded, the box shows no price for that shop that day.
+- **Rules:** the Rules page is a short overview in our own words, all in `site/rules.js`. Wizards updates the official
+  rules with most sets. When they change something the page covers, change the text and the date in `CHECKED`.
 - **Currency** conversion uses the European Central Bank's daily rate.
 - **Login** goes through Firebase, with Google or with an email address and password. Firebase keeps the
   passwords and sends the emails for confirming an address and choosing a new password; their text is under
