@@ -53,7 +53,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `site/deck-rules.js` | What each format allows, and the deck statistics |
 | `site/playtest.js` | The table for trying out a deck |
 | `site/recommend.js` | Which cards to recommend for a deck |
-| `site/alternatives.js` | Picks cheaper cards by price, format and colors |
+| `site/alternatives.js` | Picks cheaper or similar cards by price, format and colors |
 | `site/combos.js` | Finds the combos in a deck |
 | `site/games.js` | Works out the win rates |
 | `site/rules.js` | The text of the Rules page |
@@ -137,6 +137,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   downloaded, it uses the other two. A higher mana value, another card type and being little played in Commander count against a card. For lands,
   the colors they make matter most. `build.py` writes the result to `alternatives.json` each day, and
   `site/alternatives.js` sorts it by price, format and colors.
+- **Similar cards** in the deck builder finds cards with an effect like any other card's, at any price. The matching is the
+  same as for the budget alternatives. `build.py` writes the result for every card to the 128 files in `data/alike`, and
+  the page reads only the file it needs. Each card keeps its best matches for every format and set of colors.
 - **Cheaper swaps** can bring a deck down to an amount. It makes the swaps that save the most for the least difference,
   keeps the commander and avoids breaking up combos, and nothing changes until the visitor presses the button.
 - **Impossible prices:** a printing that only one shop lists, at less than a tenth of the card's other printings, is not

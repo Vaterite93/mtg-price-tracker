@@ -119,6 +119,9 @@ USUAL_DAYS = 30       # "usual" is the median this many days either side
 # among cards that cost less than this share of its price.
 SWAP_USD = .5
 SWAP_SHARE = .9
+# The similar cards in the deck builder are for every card at any price. That is a lot, so they are spread over
+# this many files and the website reads only the one it needs. site/alternatives.js has the same number.
+ALIKE_FILES = 128
 # Printings that share a name with a card but can't be played as it. The same as REPLICA in site/index.html.
 REPLICA = re.compile(r"Art Series|Oversized|World Championship Decks|Collectors' Edition|30th Anniversary Edition"
                      r"|Pro Tour Collector Set|Tokens|Front Cards|Minigames")
@@ -632,23 +635,41 @@ def lowest_prices(rows, sets, rates):
     return out
 
 
+def alike_file(name):
+    """The number of the file with the cards similar to this one. The same as fileOf() in site/alternatives.js."""
+    n = 0
+    for c in name:
+        n = (n * 31 + ord(c)) % ALIKE_FILES
+    return n
+
+
 def find_alternatives(rules, prices, tags):
-    """Cheaper cards that do the same job, for each card worth replacing, as small numbered lists."""
+    """What does the same job as each card: cheaper cards for those worth replacing, and the files of similar cards."""
     rules = {n: r for n, r in rules.items()
              if n in prices and len(set(n.split(" // "))) == len(n.split(" // "))}     # not two of the same front
     finder = alternatives.Finder(rules, {n: tags[r["oracle"]] for n, r in rules.items() if r["oracle"] in tags})
     usd = np.array([prices[n] for n in finder.names])
-    numbers, cards = {}, {}
-    for i in np.flatnonzero(usd >= SWAP_USD):
-        if found := finder.find(i, usd < usd[i] * SWAP_SHARE):
-            cards[finder.names[i]] = [x for j, score in found
-                                      for x in (numbers.setdefault(j, len(numbers)), round(score * 100))]
-    # The website says what two cards have in common, so it gets the jobs of every card named here.
-    named = {finder.names[j]: n for j, n in numbers.items()}
+    cheaper, alike = {}, [{} for _ in range(ALIKE_FILES)]
+    for i, name in enumerate(finder.names):
+        score = finder.rate(i)
+        if usd[i] >= SWAP_USD and (found := finder.find(i, usd < usd[i] * SWAP_SHARE, score)):
+            cheaper[name] = found
+        if found := finder.alike(i, score):
+            alike[alike_file(name)][name] = found
     key = {job: n for n, (job, _, _, _) in enumerate(alternatives.JOBS)}
-    does = {n: sorted(key[j] for j in finder.jobs[finder.index[n]]) for n in {**named, **cards}}
-    return {"jobs": [[label, worth] for _, worth, label, _ in alternatives.JOBS], "tagged": bool(tags), "names": list(named),
-            "does": {n: d for n, d in does.items() if d}, "cards": cards}
+
+    def pack(lists):
+        """Small numbered lists."""
+        numbers = {}
+        cards = {name: [x for j, score in found for x in (numbers.setdefault(j, len(numbers)), round(score * 100))]
+                 for name, found in lists.items()}
+        # The website says what two cards have in common, so it gets the jobs of every card named here.
+        named = {finder.names[j]: n for j, n in numbers.items()}
+        does = {n: sorted(key[j] for j in finder.jobs[finder.index[n]]) for n in {**named, **cards}}
+        return {"jobs": [[label, worth] for _, worth, label, _ in alternatives.JOBS], "tagged": bool(tags),
+                "names": list(named), "does": {n: d for n, d in does.items() if d}, "cards": cards}
+
+    return pack(cheaper), [pack(lists) for lists in alike]
 
 
 def read_combos(path, listed):
@@ -931,11 +952,14 @@ def build(source, site, min_usd, sample):
         print("Keeping the combos from the last build:", repr(e))
         if (data_dir / "combos.json").exists():
             shutil.copy(data_dir / "combos.json", new)
-    print("Looking for budget alternatives", flush=True)
-    swaps = find_alternatives({n: r for n, r in rules.items() if n in listed}, lowest_prices(rows, sets, rates),
-                              read_tags(source / TAGS))
+    print("Looking for budget alternatives and similar cards", flush=True)
+    swaps, alike = find_alternatives({n: r for n, r in rules.items() if n in listed}, lowest_prices(rows, sets, rates),
+                                     read_tags(source / TAGS))
     (new / "alternatives.json").write_text(json.dumps(swaps, **compact), encoding="utf-8")
-    print(f"  for {len(swaps['cards'])} cards")
+    (new / "alike").mkdir()
+    for n, part in enumerate(alike):
+        (new / "alike" / f"{n}.json").write_text(json.dumps(part, **compact), encoding="utf-8")
+    print(f"  for {len(swaps['cards'])} and {sum(len(part['cards']) for part in alike)} cards")
     (new / "boosters.json").write_text(
         json.dumps(price_boosters(boosters, {r[0] for r in rows}), **compact), encoding="utf-8")
     if not sample:

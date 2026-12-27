@@ -1,4 +1,4 @@
-"""Find cards that do the same job as another card, for the budget alternatives on the site.
+"""Find cards that do the same job as another card, for the budget alternatives and similar cards on the site.
 
 Cards are compared on three things: the jobs they do (JOBS below), the words and short phrases in their rules
 text, and the tags people gave them at Scryfall Tagger. Something few cards share counts for more than
@@ -271,6 +271,9 @@ KEEP, KEEP_LEGAL = 40, 10   # the best for each card, and the best that are lega
 KEEP_COLORS = 12    # the best outside the card's own colors, for decks that have more
 WORST = .09         # leave out cards less alike than this...
 FEW = 8             # ...but show this many when they are at least half as alike
+# The similar cards in the deck builder can cost anything and must suit any deck, so they are kept another way: the
+# best of all, the best for each format, and the best in Commander for each set of colors.
+ALIKE, ALIKE_LEGAL, ALIKE_COLORS = 40, 10, 8
 
 # Tags about the wording, the picture or the printing rather than what a card is for.
 TRIVIA = re.compile(
@@ -389,8 +392,10 @@ class Finder:
         rank = np.array([c["rank"] or 12000 for c in facts], float)     # a new card has none yet
         self.popular = np.clip(1 - np.log(rank) / math.log(35000), 0, 1)
         self.identity = [frozenset(c["identity"]) for c in facts]
+        self.colors = np.array([sum(1 << "WUBRG".index(x) for x in c) for c in self.identity])
         self.lands = [land_colors(c, t) for c, t in zip(facts, texts)]
         self.legal = np.array([[x == "L" or x == "R" for x in c["legal"]] for c in facts])
+        self.playable = self.legal.any(axis=1)
         self.finds = np.array([[any(FINDS.get(j) == kind for j in jobs) for kind in range(1, 7)] for jobs in self.jobs])
 
     def rate(self, i):
@@ -423,12 +428,29 @@ class Finder:
         score[i] = 0
         return score
 
-    def find(self, i, allowed):
-        """The best replacements among the allowed cards, as (card, score) pairs from the best down."""
-        score = np.where(allowed & self.legal.any(axis=1), self.rate(i), 0)
+    def best(self, score):
+        """The cards that are alike enough, from the best down."""
         order = np.argsort(-score, kind="stable")
         order = order[:max(FEW, np.count_nonzero(score >= WORST))][:3000]
-        order = order[score[order] >= WORST / 2]
+        return order[score[order] >= WORST / 2]
+
+    def alike(self, i, score):
+        """The most similar cards at any price, as (card, score) pairs from the best down. score is from rate(i)."""
+        score = np.where(self.playable, score, 0)
+        order = self.best(score)
+        legal, colors = self.legal[order], self.colors[order]
+        keep = np.zeros(len(order), bool)
+        keep[:ALIKE] = True
+        for f in range(legal.shape[1]):
+            keep[np.flatnonzero(legal[:, f])[:ALIKE_LEGAL]] = True
+        for deck in range(32):      # every set of the five colors
+            keep[np.flatnonzero(legal[:, 0] & (colors & ~deck == 0))[:ALIKE_COLORS]] = True
+        return [(int(j), float(score[j])) for j in order[keep]]
+
+    def find(self, i, allowed, score):
+        """The best replacements among the allowed cards, as (card, score) pairs from the best down."""
+        score = np.where(allowed & self.playable, score, 0)
+        order = self.best(score)
         colors = self.identity[i] | (self.lands[i] - {"C"})
         inside = np.array([self.identity[j] <= colors for j in order], bool)
         keep = set(order[inside][:KEEP]) | set(order[~inside][:KEEP_COLORS])
