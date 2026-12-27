@@ -49,7 +49,7 @@ header :focus-visible{outline-color:#fff}
 <div id="sample" hidden><div class="wrap">These cards and prices are made up to show how the site works.</div></div>
 <header><div class="banner"><span class="burst"></span><span class="burst"></span><h1>Gemstone Caverns</h1></div>
 <div class="wrap">
-<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Market</a><a href="#decks" id="todecks">Decks</a><a href="#collection" id="tocoll">Collection</a><a href="#budget" id="tobudget">Budget finder</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a></nav><button id="me">Create profile</button>
+<div class="bar"><nav aria-label="Pages"><a href="#cards" id="tocards" aria-current="page">Market</a><a href="#decks" id="todecks">Decks</a><a href="#collection" id="tocoll">Collection</a><a href="#budget" id="tobudget">Budget finder</a><a href="#games" id="togames">Games</a><a href="#boxes" id="toboxes">Booster boxes</a><a href="#rules" id="torules">Rules</a></nav><button id="me">Create profile</button>
 <input id="q" type="search" placeholder="Search cards or sets" aria-label="Search by card or set name" autocomplete="off"></div>
 <p id="lead">Loading prices</p>
 </div></header>
@@ -103,6 +103,21 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
  .filters>label{flex:1 1 40%}.filters fieldset,.pickshops{flex:1 1 100%}.filters select,#min{width:100%;max-width:none}
 }
 </style>
+<style>
+#rulespage{padding-block:24px 8px}#rulespage h2{font-size:32px}#rulespage h3{margin:0;font-size:26px}#rulespage h3+.sub{margin:4px 0 0}#rulespage h4{margin:22px 0 4px;font-size:17px}
+#rulespage .lede{max-width:70ch;margin:10px 0 24px}
+.rcols{display:grid;grid-template-columns:210px minmax(0,1fr);gap:48px;align-items:start}
+.rcols>nav{position:sticky;top:16px;flex-direction:column;gap:0}.rcols>nav a{display:block;height:auto;padding:9px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);font-weight:500}.rcols>nav a:hover{background:none;color:var(--accent);text-decoration:underline}
+.rcols section{padding-bottom:44px;scroll-margin-top:16px}.rcols section>:is(p,ul,ol:not(.layers)){max-width:70ch}.rcols section>:is(ul,ol:not(.layers)){padding-left:24px}.rcols section>:is(ul,ol:not(.layers))>li{margin:7px 0}
+.layers{list-style:none;margin:18px 0 28px;padding:0;border-top:2px solid var(--ink)}.layers li{display:grid;grid-template-columns:44px minmax(0,1.5fr) minmax(0,1fr);gap:4px 20px;padding:12px 0;border-bottom:1px solid var(--line)}
+.layers .no{font-size:24px;font-stretch:85%;line-height:1.1;color:var(--accent)}#rulespage .layers h4{margin:0}.layers p{margin:2px 0 0}.layers .ex{color:var(--soft)}
+#rulespage .eg{max-width:74ch;margin:18px 0;padding:14px 18px;border-radius:8px;background:var(--hover)}#rulespage .eg h4{margin:0}.eg p{margin:6px 0 0}
+#rulespage dl{margin:0;border-top:1px solid var(--line)}#rulespage dl div{display:grid;grid-template-columns:170px minmax(0,60ch);gap:2px 20px;padding:9px 0;border-bottom:1px solid var(--line)}#rulespage dt{font-weight:650}#rulespage dd{margin:0}
+@media(max-width:800px){
+ .rcols{grid-template-columns:minmax(0,1fr);gap:28px}.rcols>nav{position:static;display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+ .layers li{grid-template-columns:36px minmax(0,1fr);gap:4px 10px}.layers .ex{grid-column:2}#rulespage dl div{grid-template-columns:minmax(0,1fr)}
+}
+</style>
 <main class="wrap">
 <section id="cardpage" aria-label="Market">
 <div class="filters">
@@ -129,6 +144,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 <section id="budgetpage" aria-label="Budget finder" hidden></section>
 <section id="gamepage" aria-label="Games" hidden></section>
 <section id="boxpage" aria-label="Booster boxes" hidden></section>
+<section id="rulespage" aria-label="Rules" hidden></section>
 <footer>
 <p>Cardmarket shows its price trend, TCGplayer its market price and Card Kingdom its own retail price, so a gap between them is a hint, not a guaranteed profit. Shipping, VAT and card condition are not included.</p>
 <p>The lowest price in each row is bold. Change is the average across the shops you have ticked, each measured in its own currency. Under Trend, a card is spiking when that change is 10% or more over 7 days, and trending when it is 10% or more over 30 days. A card that is neither but moved 10% or more over 90 days is trending slow. From before June 2026 only TCGplayer prices are available, going back to February 2024. Conversion uses the latest European Central Bank rate.</p>
@@ -1019,10 +1035,10 @@ ${foundProblem?`<p class="bad" role="alert">${foundProblem}</p>`:''}${found?.len
   else box.innerHTML=`<a class="back" href="#publicdecks">All public decks</a>${say(foundProblem||'Loading deck')}`;
 }
 function showPage(){
-  const box=/^#box/.test(place),game=onGames(),budget=onBudget(),coll=onCollection(),deck=!!place&&!box&&!game&&!budget&&!coll;
-  $('deckpage').hidden=!deck;$('budgetpage').hidden=!budget;$('gamepage').hidden=!game;$('collpage').hidden=place!=='#collection';$('scanpage').hidden=place!=='#scan';$('boxpage').hidden=!box;$('cardpage').hidden=$('q').hidden=!!place;
-  for(const[id,here]of[['tocards',!place],['todecks',deck],['tocoll',coll],['tobudget',budget],['togames',game],['toboxes',box]])$(id).toggleAttribute('aria-current',here);
-  if(deck||game||coll)drawDecks();if(box)drawBoxes();if(budget)drawBudget();
+  const box=/^#box/.test(place),game=onGames(),budget=onBudget(),coll=onCollection(),rule=onRules(),deck=!!place&&!box&&!game&&!budget&&!coll&&!rule;
+  $('deckpage').hidden=!deck;$('budgetpage').hidden=!budget;$('gamepage').hidden=!game;$('collpage').hidden=place!=='#collection';$('scanpage').hidden=place!=='#scan';$('boxpage').hidden=!box;$('rulespage').hidden=!rule;$('cardpage').hidden=$('q').hidden=!!place;
+  for(const[id,here]of[['tocards',!place],['todecks',deck],['tocoll',coll],['tobudget',budget],['togames',game],['toboxes',box],['torules',rule]])$(id).toggleAttribute('aria-current',here);
+  if(deck||game||coll)drawDecks();if(box)drawBoxes();if(budget)drawBudget();if(rule)drawRules();
 }
 const version=c=>[`${c.setName} #${c.num}`,...verNames(c),...(c.fin==='n'?[]:[FIN[c.fin]])].map((n,i)=>i?n.toLowerCase():n).join(', ');
 // The format rules and each card's cost and colors are only loaded for the deck pages.
@@ -2618,9 +2634,21 @@ $('gamepage').onchange=$('gamedlg').onchange=e=>{
   if(value===OTHER)$((part==='who'?'gfname':'gftyped')+n).focus();
 };
 
+// ---- Rules: #rules, and #rules-layers for one topic. The text is in rules.js.
+const onRules=()=>/^#rules/.test(place);
+async function drawRules(){
+  const box=$('rulespage');
+  if(!box.firstChild){
+    box.innerHTML='<p class="empty">Loading the rules</p>';
+    try{box.innerHTML=(await import('./rules.js')).rulesPage()}
+    catch(e){console.error(e);box.innerHTML='<p class="empty">The rules did not load. Reload the page to try again.</p>'}
+  }
+  if(onRules()&&place!=='#rules')$(place.slice(1))?.scrollIntoView();
+}
+
 const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
   if($('dlg').open)$('dlg').close();
-  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|collection|scan|join-\w+-\w+|budget(-.+)?)$/.test(location.hash)?location.hash:'';
+  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|collection|scan|join-\w+-\w+|budget(-.+)?|rules(-\w+)?)$/.test(location.hash)?location.hash:'';
   let opened=false;
   if(to!==place){place=to;boxShown=100;leaveDeck();leaveGames();leaveCollection();resetFinder();resetBudget();found=null;foundProblem='';scrollTo(0,0);dropUntouched();opened=true}
   reprice();showPage();openPending();
