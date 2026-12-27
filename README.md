@@ -104,6 +104,10 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   leaving out tokens, art cards, oversized cards and gold-bordered or anniversary
   replicas. The sideboard is counted and the maybeboard is shown but not counted. Only the text of the
   list is saved, so the totals follow the daily prices.
+- **Price at the last edit:** when the cards of a deck change, what it costs that day is saved with the deck, and the deck
+  pages show how far the price has moved since. Tags, the description, the format and the name don't count as an edit, and Undo
+  brings back the earlier saved price. It is saved for every choice of shops, with that day's exchange rates, so
+  it still compares like with like after those are changed. Public decks don't include it.
 - **Basic lands** can be left out of what decks cost, with a tick box on the deck pages. Snow-covered ones and Wastes count as basic.
 - **Cheapest listings** is another tick box there. It replaces Cardmarket's price trend and TCGplayer's market price with the
   lowest price a copy is for sale at, in any condition and without shipping. Cardmarket's come from the daily price guide file
