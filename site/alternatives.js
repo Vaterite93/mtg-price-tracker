@@ -1,8 +1,13 @@
 // Picks cheaper cards that do the same job as another card. build.py works out which cards are alike
 // (alternatives.py) and writes alternatives.json. Here they are sorted by price, format and colors.
+// The deck builder's similar cards are in the same form, spread over the files in data/alike.
 // Nothing here touches the page.
 const COLORS={W:'white',U:'blue',B:'black',R:'red',G:'green'};
 const KINDS=['Land','Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment'];
+
+// The number of the file with the cards similar to this one. The same as alike_file() in build.py.
+const FILES=128;
+export const fileOf=name=>[...name].reduce((n,c)=>(n*31+c.codePointAt(0))%FILES,0);
 
 export function readAlternatives(data){
   const jobs=new Map(Object.entries(data.does).map(([name,all])=>[name,new Set(all)]));
