@@ -1,6 +1,6 @@
 // The Rules page: short explanations of Magic's rules, in our own words. Nothing here touches the page.
 // When Wizards publishes new rules, compare the rule numbers below with them and change CHECKED.
-const CHECKED='December 27, 2026';
+const CHECKED='November 6, 2026';
 const OFFICIAL='https://magic.wizards.com/en/rules';
 
 // The order in which continuous effects apply (rules 613.1 to 613.4): layer, what it covers, details, example.
@@ -89,7 +89,7 @@ ${TURN.map(([phase,steps])=>`<h4>${phase}</h4>${terms(steps)}`).join('')}`],
   ['stack','The stack and priority','117, 405 and 608',`
 <p>Spells and abilities wait on the stack before they happen. The last one added happens first.</p>
 ${list('ul',[
-  'You can only act when you have <b>priority</b>. The player whose turn it is gets it first in each step, and again after each spell or ability resolves.',
+  'You can only act when you have <b>priority</b>. The player whose turn it is gets it first in almost every step, and again after each spell or ability resolves.',
   'After casting a spell or activating an ability you keep priority, so you can add another before anyone responds.',
   'When all players pass in a row, the top item resolves. Then players can respond again before the next one does.',
   'Creatures, sorceries, artifacts, enchantments and planeswalkers can normally only be cast in your own main phase, while the stack is empty. Instants can be cast whenever you have priority.',
@@ -179,4 +179,4 @@ export const rulesPage=()=>`<h2>Rules</h2>
 <p class="lede">A short overview of the rules that come up most at the table. It leaves out rare exceptions. The rule numbers point to Wizards’ <a href="${OFFICIAL}">Comprehensive Rules</a>, which decide when something here is unclear.</p>
 <div class="rcols"><nav aria-label="Rules topics">${TOPICS.map(([id,name])=>`<a href="#rules-${id}">${name}</a>`).join('')}</nav>
 <div>${TOPICS.map(([id,name,no,text])=>`<section id="rules-${id}" aria-labelledby="rh-${id}"><h3 id="rh-${id}">${name}</h3><p class="sub">Rule${/ /.test(no)?'s':''} ${no}</p>${text}</section>`).join('')}
-<p class="sub">Last updated ${CHECKED}.</p></div></div>`;
+<p class="sub">Checked against the official rules of ${CHECKED}.</p></div></div>`;
