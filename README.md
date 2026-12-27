@@ -195,6 +195,9 @@ and the Wizards of the Coast Fan Content Policy.
   `cards` in `profiles/{user id}`, which `firestore.rules` lets nobody else read, so the rules didn't change. Like all saved
   data, whoever runs the Firebase project can see it in the console. It holds 10,000 different cards, because a Firestore
   document has a size limit. Lists and CSV files from Moxfield, ManaBox, Archidekt and Deckbox can be imported.
+- **Owned cards in decks:** the deck builder marks the cards that are in the collection, in the deck, the card search,
+  recommendations, combos and cheaper swaps, and shows what the rest of the deck costs. Any version of a card counts, but not
+  tokens or art cards. Copies are not reserved, so one Sol Ring counts in every deck. Cards without a price today can't be matched.
 - **Card scanner:** `build.py` fetches Scryfall's small picture of every card and `scan_data.py` shrinks each to a fingerprint
   of 256 bits, in `data/scan.bin`. The browser looks for the card's edges in the camera picture, makes the same fingerprint
   and picks the nearest. Pictures never leave the device. Each build keeps the fingerprints it has and only fetches new cards,

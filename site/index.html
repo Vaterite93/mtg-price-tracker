@@ -228,6 +228,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 #findlist{list-style:none;margin:0;padding:0}#findlist li{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}#findlist .cost{margin-left:6px}
 #findlist img,#findlist .noart{display:block;width:52px;height:73px;border-radius:3px;background:var(--line)}#findmore{margin-top:14px}
 [draggable=true]{cursor:grab}
+.got{color:var(--up);font-weight:600;font-size:14px}.got:empty{display:none}#findlist .got{display:block}.list .got{flex:none}#deckpage table .got{display:block}
 .groups section{border-radius:8px}.dropping{outline:2px dashed var(--accent);outline-offset:4px}
 #deckpage .groups h3{display:inline-block;margin:0 10px 8px 0;font-size:16px}
 .groups ul{list-style:none;margin:0;padding:0}.groups .n{font-weight:700}
@@ -244,6 +245,7 @@ li:hover>.steps,.steps:focus-within{opacity:1}
 .face>span{position:absolute;inset:0;padding:10px 12px;text-align:left;font-size:13px;font-weight:600;line-height:1.2}.face img{position:relative;display:block;width:100%;height:100%}
 .stacks li:not(:last-child) .face{height:34px;aspect-ratio:auto;border-radius:9px 9px 0 0}.stacks li:not(:last-child) .face img{height:auto;aspect-ratio:488/680}
 :is(.stacks,.images) .n{position:absolute;left:-8px;top:5px;min-width:24px;height:24px;padding:0 5px;border-radius:6px;background:#fff;color:#1f1114;border:1px solid #0005;text-align:center;line-height:22px;font-size:14px;pointer-events:none}
+:is(.stacks,.images) .got{position:absolute;right:-9px;top:5px;min-width:24px;height:24px;padding:0 5px;border-radius:6px;background:#17663a;color:#fff;border:1px solid #fff8;text-align:center;line-height:22px;pointer-events:none}
 :is(.stacks,.images) .steps{position:absolute;right:3px;top:3px;border-radius:6px;background:#fff;color:#1f1114;border:1px solid #0005}
 :is(.stacks,.images) .wrong .face{outline:3px solid var(--down);outline-offset:-3px}:is(.stacks,.images) .wrong .face::after{content:"";position:absolute;inset:0;border:4px solid var(--down);border-radius:inherit}
 .groups.images section{padding:14px 0 10px}.images ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;padding-left:8px}
@@ -1141,6 +1143,7 @@ function drawDeck(deck,own){
   }
   if(facts)loadCombos();
   const v=readDeck(deck.text),meta=deckMeta(deck.text),state=rules&&meta.code?rules.check(v.rows,meta.code):null;
+  if(own)countOwned(v.rows);
   const before=seen?.key===key?seen:null;
   seen={key,deck,own,v,meta,state,loops:combos?.find(v.rows,combos)??null,...warnings(v,meta)};
   if(own&&before)tellNews(before,seen);
@@ -1167,15 +1170,20 @@ function drawHead(){
   if(meta.format&&!formats.some(f=>f===meta.format))formats.push(meta.format);
   const shared=rules&&meta.code&&rules.FORMATS[meta.code].name||meta.format;
   const link=`#public-${deck.share}`,average=rules?.stats(v.rows).average;
+  // What the person owns already, and what the other cards cost.
+  const mine=()=>{
+    const need=v.rows.filter(r=>r.part!=='Maybeboard'&&!r.free),all=need.reduce((t,r)=>t+r.qty,0),got=need.reduce((t,r)=>t+r.got,0),rest=need.filter(r=>r.got<r.qty),known=rest.filter(r=>r.card.lo<Infinity);
+    return all?`<span><span class="got">✓</span> You own <b>${got}</b> of ${count(all)}${known.length?`, the rest cost ${known.length<rest.length?'at least ':''}<b>${money(known.reduce((t,r)=>t+r.card.lo*(r.qty-r.got),0))}</b>`:''}</span>`:'';
+  };
   const about=`${shareProblem?`<p class="bad" role="alert">${shareProblem}</p>`:''}${!own?'<p class="sub">Public deck. Only the person who made it can change it.</p>':deck.share?`<p class="sub">Anyone can view this deck under <a href="#publicdecks">Public decks</a> or with <a href="${esc(link)}">its link</a>. Your name is not shown. <button class="btn" data-copy="${esc(link)}">Copy link</button></p>`:
-    account?'<p class="sub">Only you can see this deck.</p>':login&&!restoring&&!signedIn?'<p class="sub">Sign in to be able to make this deck public.</p>':''}`;
+    account?'<p class="sub">Only you can see this deck.</p>':login&&!restoring&&!signedIn?'<p class="sub">Sign in to see which of these cards are in your collection, or to make this deck public.</p>':''}`;
   const legal=!state?'':state.errors.length?`<details id="dissues" class="issues"><summary>${count(state.errors.length,'problem')} in ${esc(shared)}</summary><ul>${state.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></details>`:
     state.left||v.bad.length?'':`<span class="fine">✓ Legal in ${esc(shared)}</span>`;
   const size=state&&(state.exact||state.left)?`<b>${state.main}</b> of ${state.target} cards`:`<b>${v.n}</b> ${v.n===1?'card':'cards'}`;
   return`<a class="back" href="#${own?'decks':'publicdecks'}">${own?'All decks':'All public decks'}</a>
 <div class="dtop">${own?`<label class="dname">Deck name<input id="dname" maxlength="60" autocomplete="off" value="${esc(deck.name)}"></label>`:`<h2>${esc(deck.name)}</h2>`}
 <div>${own?pick('dformat','Format',[['','No format'],...formats.map(f=>[f,f])],shared)+(account?pick('deckwho','Who can see it',[['','Private'],['1','Public']],deck.share?'1':''):''):''}</div></div>
-<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${usingLow&&on.filter(Boolean).length>1&&(v.shops[0].missing||v.shops[0].total>v.best+.004)?`<span><b>${money(v.shops[0].total)}</b> for the cheapest Cardmarket listings${v.shops[0].missing?`, without ${count(v.shops[0].missing)} that ${v.shops[0].missing===1?'has':'have'} none`:''}</span>`:''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
+<div class="dfacts"><span>${size}</span><span><b>${money(v.best)}</b> ${fromShops()}${v.unpriced?`, without ${count(v.unpriced)} that ${v.unpriced===1?'has':'have'} no price there`:''}</span>${usingLow&&on.filter(Boolean).length>1&&(v.shops[0].missing||v.shops[0].total>v.best+.004)?`<span><b>${money(v.shops[0].total)}</b> for the cheapest Cardmarket listings${v.shops[0].missing?`, without ${count(v.shops[0].missing)} that ${v.shops[0].missing===1?'has':'have'} none`:''}</span>`:''}${v.free?`<span>${count(v.free,'basic land')} left out of the cost</span>`:''}${own&&account&&Object.keys(account.cards).length?mine():''}${average!=null?`<span>Average mana value <b>${average.toFixed(2)}</b></span>`:''}${!own&&shared?`<span>${esc(shared)}</span>`:''}${legal}</div>
 ${lowNote()}
 ${drawAlerts()}
 ${meta.notes?`<p class="notes">${esc(meta.notes)}</p>`:''}
@@ -1260,7 +1268,7 @@ function drawCombos(){
   return`<h3>${real.length?`${count(real.length,comboWord(real))} in this deck`:'No infinite combos in this deck'}</h3>${CREDIT}${list(real,loopsShown)}${more(real,loopsShown,'loops')}
 ${maybe.length?`<h3>${count(maybe.length,'combo')} that ${maybe.length===1?'needs':'need'} one more kind of card</h3><p class="sub">All the named cards are in the deck. Check if another card in it does the rest.</p>${list(maybe,loopsShown)}${real.length>loopsShown?'':more(maybe,loopsShown,'loops')}`:''}
 <h3>One card away</h3><p class="sub">${near.length?`${count(near.length)} that would complete a combo${seen.meta.code?' and fit this deck':''}.`:'No single card would complete a combo with this deck.'}</p>
-<ul class="loop">${near.slice(0,nearShown).map(x=>`<li><div class="has"><div class="pieces">${own?'Add ':''}${piece(x.name)}${changerMark(x.name)}<span class="sub">${lowest(x.name)<Infinity?money(lowest(x.name)):noPrice()}</span></div>${own?`<button class="btn" data-addcard="${esc(x.name)}" data-key="near ${esc(x.name)}" aria-label="Add ${esc(x.name)}">Add</button>`:''}</div><p>With ${esc(x.all[0].cards.filter(n=>n!==x.name).join(' + '))||'more copies of it'}: ${esc(some(gains(x.all[0]),3,'results'))}.${x.n>1?` It completes ${x.n-1} more.`:''} <a href="https://commanderspellbook.com/combo/${encodeURIComponent(x.all[0].id)}/" target="_blank" rel="noopener">How it works</a></p></li>`).join('')}</ul>${more(near,nearShown,'near')}`;
+<ul class="loop">${near.slice(0,nearShown).map(x=>`<li><div class="has"><div class="pieces">${own?'Add ':''}${piece(x.name)}${changerMark(x.name)}<span class="sub">${lowest(x.name)<Infinity?money(lowest(x.name)):noPrice()}</span>${own?ownMark(x.name):''}</div>${own?`<button class="btn" data-addcard="${esc(x.name)}" data-key="near ${esc(x.name)}" aria-label="Add ${esc(x.name)}">Add</button>`:''}</div><p>With ${esc(x.all[0].cards.filter(n=>n!==x.name).join(' + '))||'more copies of it'}: ${esc(some(gains(x.all[0]),3,'results'))}.${x.n>1?` It completes ${x.n-1} more.`:''} <a href="https://commanderspellbook.com/combo/${encodeURIComponent(x.all[0].id)}/" target="_blank" rel="noopener">How it works</a></p></li>`).join('')}</ul>${more(near,nearShown,'near')}`;
 }
 const changerMark=name=>facts?.get(name)?.extra.changer&&isCommander(seen.v,seen.meta)?'<span class="gc">Game Changer</span>':'';
 
@@ -1284,7 +1292,7 @@ async function drawRecs(){
   redraw('drecs',()=>{
     const have=new Set(seen.v.rows.filter(r=>r.part!=='Maybeboard').map(r=>r.name)),most=cur==='DKK'?[5,20,50,150]:[1,3,10,25];
     const tile=(c,key)=>{const face=cheapestFace(c.name),loops=sure({whole:seen.loops?.near.get(c.name)??[]}).length;
-      return`<li><button class="face" ${face?`data-open="${esc(face.id)}"`:'disabled'} aria-label="Prices of ${esc(c.name)}"><span>${esc(c.name)}</span>${picture(face)?`<img src="${picture(face)}" alt="" loading="lazy" width="488" height="680">`:''}</button><b>${esc(c.name)}</b><span>${money(recs.priced.get(c.name))} ${changerMark(c.name)}</span><span class="sub why">${c.why.map(esc).join(', ')}${loops?`${c.why.length?'. ':''}Completes ${count(loops,'combo')}`:''}</span><button class="btn" data-addcard="${esc(c.name)}" data-key="${key} ${esc(c.name)}"${have.has(c.name)?' disabled':''} aria-label="${have.has(c.name)?'Added':'Add'} ${esc(c.name)}">${have.has(c.name)?'✓ Added':'Add'}</button></li>`};
+      return`<li><button class="face" ${face?`data-open="${esc(face.id)}"`:'disabled'} aria-label="Prices of ${esc(c.name)}"><span>${esc(c.name)}</span>${picture(face)?`<img src="${picture(face)}" alt="" loading="lazy" width="488" height="680">`:''}</button><b>${esc(c.name)}</b><span>${money(recs.priced.get(c.name))} ${changerMark(c.name)}</span>${ownMark(c.name)}<span class="sub why">${c.why.map(esc).join(', ')}${loops?`${c.why.length?'. ':''}Completes ${count(loops,'combo')}`:''}</span><button class="btn" data-addcard="${esc(c.name)}" data-key="${key} ${esc(c.name)}"${have.has(c.name)?' disabled':''} aria-label="${have.has(c.name)?'Added':'Add'} ${esc(c.name)}">${have.has(c.name)?'✓ Added':'Add'}</button></li>`};
     return`<div class="rtop">${pick('recmost','Highest price',[['','Any price'],...most.map(n=>[String(n),'Up to '+money(n)])],recMost)}${isCommander(seen.v,seen.meta)?`<label class="tick"><input type="checkbox" id="recnogc"${recNoGc?' checked':''}>Leave out Game Changers</label>`:''}<button class="btn" data-newrecs data-key="newrecs">Update to match the deck</button></div>
 <p class="sub">${recs.themes.length?`This deck is about: ${recs.themes.map(esc).join(', ')}. `:''}The cards share what the deck does, and those played most in Commander come first.</p>
 ${recs.sections.map(s=>{const n=recShown[s.key]??(s.key==='fit'?12:6);return`<section class="rec"><h3>${s.name}</h3><p class="sub">${s.note}</p>${s.cards.length?`<ul>${s.cards.slice(0,n).map(c=>tile(c,s.key)).join('')}</ul>${s.cards.length>n?`<button class="btn" data-morerecs="${s.key}" data-key="more ${s.key}" aria-label="Show more: ${s.name}">Show more</button>`:''}`:'<p class="sub">No cards within this price.</p>'}</section>`}).join('')}`;
@@ -1340,13 +1348,14 @@ function drawCards(){
   const steps=(r,g)=>own?`<span class="steps">${step(r,g,r.qty-1,r.qty>1?'−':'×')}${step(r,g,r.qty+1,'+')}</span>`:'';
   const heading=g=>`<h3>${esc(g.title)} (${total(g)})</h3>${own&&g.tag?`<button class="pv" data-edittag="${esc(g.tag)}">Edit tag</button>`:''}`;
   const zone=g=>`data-part="${g.part}"${g.tag!=null?` data-totag="${esc(g.tag)}"`:''}`;
-  const label=(r)=>`aria-label="${r.qty} ${esc(r.card.name)}${wrong(r)?', not allowed in this format':''}${gc(r)?', Game Changer':''}"`;
+  const label=(r)=>`aria-label="${r.qty} ${esc(r.card.name)}${wrong(r)?', not allowed in this format':''}${gc(r)?', Game Changer':''}${r.got>0?`, you own ${r.got<r.qty?r.got+' of '+r.qty:r.got>1?'them':'it'}`:''}"`;
   const drag=(r,g)=>own?` draggable="true" data-drag="${r.line}"${g.tag?` data-fromtag="${esc(g.tag)}"`:''}`:'';
   const gc=r=>seen.changers.some(c=>c.name===r.name)?'<span class="gc" title="Game Changer">GC</span>':'';
+  const got=r=>r.got>0?`<span class="got" title="You own ${r.got} of ${r.qty}">${r.got<r.qty?`${r.got}/${r.qty}`:'✓'}</span>`:'';
   let html;
   if(deckView==='prices')html=groups.length?priceTable(groups,{own,act,heading,zone,wrong,drag,step}):'';
-  else if(deckView==='list')html=`<div class="groups list">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><span class="n">${r.qty}</span><button class="name" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}" ${label(r)}>${esc(r.card.name)}</button>${gc(r)}${manaCost(r.info?.cost)}<span class="cash">${money(rowCost(r))}</span>${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
-  else html=`<div class="groups ${deckView==='images'?'images':'stacks'}">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><button class="face" ${act(r)} data-key="card${r.line} ${esc(g.title)}"${deckView==='images'?'':` data-peek="${picture(r.face)}"`} ${label(r)}><span>${esc(r.card.name)}</span>${picture(r.face)?`<img src="${picture(r.face)}" alt="" loading="lazy" draggable="false" width="488" height="680">`:''}${gc(r)}</button>${r.qty>1?`<span class="n">${r.qty}</span>`:''}${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  else if(deckView==='list')html=`<div class="groups list">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><span class="n">${r.qty}</span><button class="name" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}" ${label(r)}>${esc(r.card.name)}</button>${got(r)}${gc(r)}${manaCost(r.info?.cost)}<span class="cash">${money(rowCost(r))}</span>${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  else html=`<div class="groups ${deckView==='images'?'images':'stacks'}">${groups.map(g=>`<section ${zone(g)}>${heading(g)}<ul>${g.rows.map(r=>`<li${drag(r,g)}${wrong(r)?' class="wrong"':''}><button class="face" ${act(r)} data-key="card${r.line} ${esc(g.title)}"${deckView==='images'?'':` data-peek="${picture(r.face)}"`} ${label(r)}><span>${esc(r.card.name)}</span>${picture(r.face)?`<img src="${picture(r.face)}" alt="" loading="lazy" draggable="false" width="488" height="680">`:''}${gc(r)}</button>${r.qty>1?`<span class="n">${r.qty}</span>`:''}${got(r)}${steps(r,g)}</li>`).join('')}</ul></section>`).join('')}</div>`;
   return bad+lead+none+html;
 }
 // The prices view: what the deck costs at each shop, and every card's price there.
@@ -1354,7 +1363,7 @@ function priceTable(groups,{own,act,heading,zone,wrong,drag,step}){
   const{v}=seen,by=deckBy(),{dir}=deckSort,shops=SHOPS.map(([k,n,c],i)=>[k,usingLow&&!i?n+' listing':n,c,i]).filter(([,,,i])=>on[i]);
   const head=(k,n)=>`<th${k===by?` aria-sort="${dir==='asc'?'ascending':'descending'}"`:''}><button class="by" data-deckby="${k}" data-key="by${k}">${n}</button></th>`;
   const cell=(r,i)=>{const c=r.at[i],p=c?.v[i];return`<td data-l="${usingLow&&!i?'Cardmarket listing':SHOPS[i][1]}" class="${c&&!r.free?p===r.card.lo?'low':'':'none'}">${c?`<button class="pv" data-open="${esc(c.id)}" title="${esc(version(c))}">${money(p*r.qty)}</button>${r.qty>1?`<span class="sub">${money(p)} each</span>`:''}`:'–'}</td>`};
-  const row=(r,g)=>`<tr${drag(r,g)}${wrong(r)?' class="wrong"':''}><td>${own?`<span class="qty">${step(r,g,r.qty-1,r.qty>1?'−':'×')}<span>${r.qty}</span>${step(r,g,r.qty+1,'+')}</span>`:`${r.qty} × `}<button class="open" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span>
+  const row=(r,g)=>`<tr${drag(r,g)}${wrong(r)?' class="wrong"':''}><td>${own?`<span class="qty">${step(r,g,r.qty-1,r.qty>1?'−':'×')}<span>${r.qty}</span>${step(r,g,r.qty+1,'+')}</span>`:`${r.qty} × `}<button class="open" ${act(r)} data-key="card${r.line} ${esc(g.title)}" data-peek="${picture(r.face)}">${esc(r.card.name)}</button><span class="sub">${r.ok?'':'The version in your list was not found or has no price. '}${r.any?'Cheapest version: ':''}${esc(version(r.card))}</span>${r.got>0?`<span class="got">✓ You own ${r.got<r.qty?r.got+' of '+r.qty:r.got}</span>`:''}
 <span class="tags">${Object.entries(TYPES).filter(([k])=>r.card.types.includes(k)).map(([,[n]])=>`<span>${n}</span>`).join('')}${r.tags.map(t=>`<span class="own">${esc(t)}</span>`).join('')}</span></td>${shops.map(([,,,i])=>cell(r,i)).join('')}<td>${r.free?'<span class="none">Left out</span>':money(rowCost(r))}</td></tr>`;
   return`<div class="totals">${shops.length>1?`<div style="--c:var(--accent)">Cheapest shop per card<b>${money(v.unpriced<v.n-v.free?v.best:null)}</b><span class="sub">${v.unpriced?`without ${count(v.unpriced)} with no price`:count(v.n-v.free)}</span></div>`:''}${shops.map(([k,n,,i])=>{const{total,missing}=v.shops[i];return`<div style="--c:var(--${k})">${n}<b>${money(missing<v.n-v.free?total:null)}</b><span class="sub">${missing?`without ${count(missing)} it has no price for`:v.free?'all other cards':'all cards'}</span></div>`}).join('')}</div>
 <table class="deck"><thead><tr>${head('name','Card')}${shops.map(([k,n])=>head(k,n)).join('')}${head('best','Cheapest')}</tr></thead>${groups.map(g=>`<tbody ${zone(g)}><tr class="group"><th colspan="${shops.length+2}" scope="rowgroup">${heading(g)}</th></tr>${g.rows.map(r=>row(r,g)).join('')}</tbody>`).join('')}</table>
@@ -1466,7 +1475,7 @@ async function findCards(more){
 function drawFound(){
   inFinder('findlist').innerHTML=search.cards.slice(0,search.shown).map(c=>{
     const pics=c.image_uris??c.card_faces?.[0]?.image_uris,ours=u=>/^https:\/\/cards\.scryfall\.io\//.test(u)?u:'',price=names&&printings({name:c.name,fin:'',set:'',num:''}).found.reduce((a,x)=>Math.min(a,x.lo),Infinity);
-    return`<li draggable="true" data-dragname="${esc(c.name)}">${ours(pics?.small)?`<img src="${esc(pics.small)}" alt="" loading="lazy" draggable="false" width="146" height="204" data-peek="${esc(ours(pics.normal))}">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b>${manaCost(c.mana_cost??c.card_faces?.[0]?.mana_cost)}<span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):noPrice()}${seen?changerMark(c.name)?', Game Changer':'':''}<span data-have="${esc(fold(c.name))}"></span></span></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button></li>`}).join('');
+    return`<li draggable="true" data-dragname="${esc(c.name)}">${ours(pics?.small)?`<img src="${esc(pics.small)}" alt="" loading="lazy" draggable="false" width="146" height="204" data-peek="${esc(ours(pics.normal))}">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b>${manaCost(c.mana_cost??c.card_faces?.[0]?.mana_cost)}<span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):noPrice()}${seen?changerMark(c.name)?', Game Changer':'':''}<span data-have="${esc(fold(c.name))}"></span></span><span class="got" data-got="${esc(c.name)}"></span></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button></li>`}).join('');
   inFinder('findmore').hidden=search.shown>=search.cards.length&&!search.next;
   if(seen?.own)showInDeck(seen.v);
 }
@@ -1475,6 +1484,7 @@ function showInDeck(v){
   for(const r of v.rows)add(r.card.name,r.qty);
   for(const b of v.bad){const c=readCard(b.line);add(c.name,c.qty)}
   finder.querySelectorAll('[data-have]').forEach(s=>{const n=have.get(s.dataset.have);s.textContent=n?`, ${n} in deck`:''});
+  finder.querySelectorAll('[data-got]').forEach(s=>{s.textContent=ownNote(s.dataset.got)});
   const f=rules?.FORMATS[seen.meta.code];
   inFinder('fitbox').hidden=!f;
   if(f)inFinder('fitbox').querySelector('span').textContent=`Only cards that fit this ${f.name} deck`;
@@ -1529,14 +1539,15 @@ function drawCardWindow(){
   redraw('cardin',()=>{
     const all=names.get(fold(r.card.name)).filter(c=>!c.replica||c===r.card).sort(byPrice),words=plain(versionFind).split(/\s+/).filter(Boolean);
     const match=all.filter(c=>words.every(w=>plain(version(c)+' '+c.set).includes(w))),every=uniqueTags([...deckTags(seen.v),...Object.values(decks).flatMap(d=>deckTags(readDeck(d.text)))]).sort(collate);
-    const img=picture(r.face);
+    const img=picture(r.face),has=ownedAs(r.name);
     return`<div class="card ${img?'':'noimg'}">${img?`<div><img src="${img}" alt="${esc(r.card.name)}"></div>`:''}<div><h2 id="dlgtitle">${esc(r.card.name)}</h2>${manaCost(r.info?.cost)}<span class="sub">${esc(r.info?.type??'')}</span>${seen.state?.bad.has(r.card.name)?'<p class="bad">Not allowed in this deck\'s format. See the problems listed at the top of the deck.</p>':''}
 <div class="oracle" id="cardtext" data-of="${esc(r.card.name)}">${texts.has(r.card.name)?oracle(texts.get(r.card.name),true):'<p class="sub">Loading card text</p>'}</div>
 <div class="cardset"><div><span class="sub">Copies</span><span class="qty"><button data-qty="${r.qty-1}" data-line="${r.line}" data-key="less" aria-label="${r.qty>1?'One less':'Remove'}">${r.qty>1?'−':'×'}</button><span>${r.qty}</span><button data-qty="${r.qty+1}" data-line="${r.line}" data-key="more" aria-label="One more">+</button></span></div>${pick('cardpart','Part of the deck',PARTS.map(p=>[p,p]),r.part)}<button class="btn" data-open="${esc(r.card.id)}">Prices and history</button></div>
+${has?`<p><span class="got">✓ You own ${has.n}:</span> ${esc(some(has.all.map(({c,n})=>`${n} × ${version(c)}`),4,'versions'))}</p>`:''}
 <fieldset><legend>Tags</legend><div class="tagpick">${every.map(t=>`<label><input type="checkbox" data-tagbox="${esc(t)}" data-key="tag ${esc(t)}"${r.tags.some(x=>sameTag(x,t))?' checked':''}><span>${esc(t)}</span></label>`).join('')}</div><form id="tagadd"><input id="tagnew" maxlength="30" autocomplete="off" placeholder="New tag, such as Ramp" aria-label="New tag"><button class="btn">Add tag</button></form></fieldset>
 <h3>Version</h3><p class="sub">${r.any?`The cheapest version is used: ${esc(version(r.card))}.`:`${esc(version(r.card))}.`}</p>
 <div class="vertop"><button class="btn" data-ver="" data-key="ver" aria-pressed="${r.any}">Use the cheapest</button>${all.length>8?`<input id="verfind" type="search" autocomplete="off" placeholder="Find a set" aria-label="Find a version by set" value="${esc(versionFind)}">`:''}</div>
-<ul class="vers scroll">${match.slice(0,60).map(c=>`<li><button data-ver="${esc(c.id)}" data-key="ver ${esc(c.id)}" aria-pressed="${!r.any&&c===r.card}">${picture(c,'small')?`<img src="${picture(c,'small')}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span>${esc(version(c))}</span><b>${money(c.lo)}</b></button></li>`).join('')}</ul>${match.length>60?`<p class="sub">Showing the 60 cheapest of ${match.length}. Type a set name to find others.</p>`:''}</div></div>`;
+<ul class="vers scroll">${match.slice(0,60).map(c=>`<li><button data-ver="${esc(c.id)}" data-key="ver ${esc(c.id)}" aria-pressed="${!r.any&&c===r.card}">${picture(c,'small')?`<img src="${picture(c,'small')}" alt="" loading="lazy" width="146" height="204">`:'<span class="noart"></span>'}<span>${esc(version(c))}${owned(c.id)?`<span class="got"> ✓ You own ${owned(c.id)}</span>`:''}</span><b>${money(c.lo)}</b></button></li>`).join('')}</ul>${match.length>60?`<p class="sub">Showing the 60 cheapest of ${match.length}. Type a set name to find others.</p>`:''}</div></div>`;
   });
 }
 function openTag(tag){
@@ -1903,7 +1914,7 @@ ${chosen.size?`<div class="swapbar" role="status"><p><b>${count(chosen.size,'swa
 }
 function swapOption(r,o,on){
   const{same,but}=o.same?{same:[],but:[]}:swaps.compare(swaps.all,facts,r.name,o.name,false),card=o.same?o.card:cheapestFace(o.name);
-  return`<li class="opt${on?' on':''}">${smallPic(card)}<div><button class="pv" data-open="${esc(card?.id)}">${esc(o.same?SAME:o.name)}</button><span class="sub">${money(o.price)}, <span class="saves">saves ${money(r.qty*(r.price-o.price))}</span></span>${o.same?`<span class="sub">The same card: ${esc(version(card))}</span>`:`${likeMark(o)} ${changerMark(o.name)}<span class="sub">${esc(but.length?'But '+but.join('; '):cap(same.slice(0,2).join(', ')))}</span>`}
+  return`<li class="opt${on?' on':''}">${smallPic(card)}<div><button class="pv" data-open="${esc(card?.id)}">${esc(o.same?SAME:o.name)}</button><span class="sub">${money(o.price)}, <span class="saves">saves ${money(r.qty*(r.price-o.price))}</span></span>${o.same?`<span class="sub">The same card: ${esc(version(card))}</span>`:`${likeMark(o)} ${changerMark(o.name)}${ownMark(o.name)}<span class="sub">${esc(but.length?'But '+but.join('; '):cap(same.slice(0,2).join(', ')))}</span>`}
 <button class="btn" data-swap="${r.key}" data-to="${esc(o.name)}" data-key="swap ${r.key} ${esc(o.name)}" aria-pressed="${on}" aria-label="Choose ${esc(o.same?SAME+' of '+o.name:o.name)} instead of ${esc(r.name)}">${on?'✓ Chosen':'Choose'}</button></div></li>`;
 }
 // The cards that could be cheaper, the most expensive first, each with its alternatives for this deck.
@@ -2056,6 +2067,32 @@ const SORTS={worth:'Most valuable',name:'Name',n:'Most copies',up:'Biggest rise,
 let C=null,collFailed=false,byId=null,collFind='',collSet='',collSort=store.get('collsort','worth'),collShown=60,importing=false,importText='',collSay='',collBack=null;    // C: collection.js
 const cardById=id=>(byId??=new Map(cards.map(c=>[c.id,c]))).get(id);
 const owned=id=>Math.max(0,account?.cards[id]??0);
+// The same by name, for decks: {n: copies of any version, all: [{c, n}]}. Tokens, art cards and other printings that
+// can't be played as the card are left out.
+let ownNames=null,ownFrom=null;    // ownFrom: the cards that ownNames was made from
+const ownKey=name=>fold(oneName(name));
+function ownedAs(name){
+  if(!account)return null;
+  if(ownFrom!==account.cards){
+    ownNames=new Map();ownFrom=account.cards;
+    for(const{c,n}of ownedRows().rows){
+      if(!c.rar||REPLICA.test(c.setName))continue;
+      const key=ownKey(c.name),had=ownNames.get(key);
+      if(had){had.n+=n;had.all.push({c,n})}else ownNames.set(key,{n,all:[{c,n}]});
+    }
+  }
+  return ownNames.get(ownKey(name))??null;
+}
+const ownNote=name=>{const has=ownedAs(name);return has?`✓ You own ${has.n}`:''};
+const ownMark=name=>ownNote(name)&&`<span class="got">${ownNote(name)}</span>`;
+// How many copies on each line of a deck the person owns. A card on two lines shares its copies, and the maybeboard comes last.
+function countOwned(rows){
+  const used=new Map(),late=r=>r.part==='Maybeboard';
+  for(const r of[...rows].sort((a,b)=>late(a)-late(b))){
+    const key=ownKey(r.name),gone=used.get(key)??0;
+    r.got=Math.min(r.qty,(ownedAs(r.name)?.n??0)-gone);used.set(key,gone+r.got);
+  }
+}
 const collTabs=()=>`<div class="tabs"><a href="#collection"${place==='#collection'?' aria-current="page"':''}>My collection</a><a href="#scan"${place==='#scan'?' aria-current="page"':''}>Scan cards</a></div>`;
 // changes: [[card id, how many more or fewer]]. Returns what went wrong, or nothing.
 async function changeOwned(changes){
