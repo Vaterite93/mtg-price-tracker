@@ -225,7 +225,8 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 .filts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.filts fieldset{grid-column:1/-1;border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px}.filts legend{padding:0;font-size:14px;color:var(--soft)}
 #deckpage :is(.filts fieldset label,.fits){display:flex;gap:6px;align-items:center;min-height:36px;cursor:pointer}#deckpage #finder input[type=checkbox]{flex:none;width:18px;height:18px;padding:0;margin:0;accent-color:var(--accent)}#deckpage .fits{color:var(--ink)}
 #findsay{margin:8px 0 0}#findsay:empty{display:none}
-#findlist{list-style:none;margin:0;padding:0}#findlist li{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}#findlist .cost{margin-left:6px}
+#findlist{list-style:none;margin:0;padding:0}#findlist li{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}#findlist .cost{margin-left:6px}#findlist li>:first-child{grid-area:1/1}
+#findlist .tick{grid-area:1/1;place-self:center end;transform:translate(7px,-32px);width:26px;height:26px;border-radius:50%;background:#17663a;color:#fff;border:2px solid var(--bg);font-weight:700;font-size:14px;line-height:22px;text-align:center;pointer-events:none}#findlist .there{color:var(--up);font-weight:600;white-space:nowrap}#findlist .there:not(:empty){margin-left:8px}
 #findlist img,#findlist .noart{display:block;width:52px;height:73px;border-radius:3px;background:var(--line)}#findmore{margin-top:14px}
 [draggable=true]{cursor:grab}
 .got{color:var(--up);font-weight:600;font-size:14px}.got:empty{display:none}#findlist .got{display:block}.list .got{flex:none}#deckpage table .got{display:block}
@@ -1600,15 +1601,19 @@ async function findCards(more){
 function drawFound(){
   inFinder('findlist').innerHTML=search.cards.slice(0,search.shown).map(c=>{
     const pics=c.image_uris??c.card_faces?.[0]?.image_uris,ours=u=>/^https:\/\/cards\.scryfall\.io\//.test(u)?u:'',price=names&&printings({name:c.name,fin:'',set:'',num:''}).found.reduce((a,x)=>Math.min(a,x.lo),Infinity);
-    return`<li draggable="true" data-dragname="${esc(c.name)}">${ours(pics?.small)?`<img src="${esc(pics.small)}" alt="" loading="lazy" draggable="false" width="146" height="204" data-peek="${esc(ours(pics.normal))}">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b>${manaCost(c.mana_cost??c.card_faces?.[0]?.mana_cost)}<span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):noPrice()}${seen?changerMark(c.name)?', Game Changer':'':''}<span data-have="${esc(fold(c.name))}"></span></span><span class="got" data-got="${esc(c.name)}"></span><button class="pv" type="button" data-similar="${esc(c.name)}" aria-label="Find cards similar to ${esc(c.name)}">Similar cards</button></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button></li>`}).join('');
+    return`<li draggable="true" data-dragname="${esc(c.name)}">${ours(pics?.small)?`<img src="${esc(pics.small)}" alt="" loading="lazy" draggable="false" width="146" height="204" data-peek="${esc(ours(pics.normal))}">`:'<span class="noart"></span>'}<div><b>${esc(c.name)}</b>${manaCost(c.mana_cost??c.card_faces?.[0]?.mana_cost)}<span class="sub">${esc(c.type_line??c.card_faces?.[0]?.type_line)}</span><span class="sub">${price<Infinity?'From '+money(price):noPrice()}${seen?changerMark(c.name)?', Game Changer':'':''}<span class="there" data-have="${esc(fold(c.name))}"></span></span><span class="got" data-got="${esc(c.name)}"></span><button class="pv" type="button" data-similar="${esc(c.name)}" aria-label="Find cards similar to ${esc(c.name)}">Similar cards</button></div><button class="btn" type="button" data-add="${esc(c.name)}" aria-label="Add ${esc(c.name)}">Add</button><span class="tick" aria-hidden="true" hidden>✓</span></li>`}).join('');
   inFinder('findmore').hidden=search.shown>=search.cards.length&&!search.next;
   if(seen?.own)showInDeck(seen.v);
 }
 function showInDeck(v){
-  const have=new Map(),add=(name,n)=>have.set(fold(name),(have.get(fold(name))??0)+n);
-  for(const r of v.rows)add(r.card.name,r.qty);
+  const have=new Map(),maybe=new Set(),add=(name,n)=>have.set(fold(name),(have.get(fold(name))??0)+n);
+  for(const r of v.rows)if(r.part==='Maybeboard')maybe.add(fold(r.card.name));else add(r.card.name,r.qty);
   for(const b of v.bad){const c=readCard(b.line);add(c.name,c.qty)}
-  finder.querySelectorAll('[data-have]').forEach(s=>{const n=have.get(s.dataset.have);s.textContent=n?`, ${n} in deck`:''});
+  finder.querySelectorAll('[data-have]').forEach(s=>{
+    const n=have.get(s.dataset.have),li=s.closest('li'),there=n?`${n} in deck`:maybe.has(s.dataset.have)?'In maybeboard':'';
+    s.textContent=there&&'✓ '+there;li.querySelector('.tick').hidden=!n;
+    li.querySelector('[data-add]').setAttribute('aria-label',`Add ${n?'another ':''}${li.dataset.dragname}`);
+  });
   finder.querySelectorAll('[data-got]').forEach(s=>{s.textContent=ownNote(s.dataset.got)});
   const f=rules?.FORMATS[seen.meta.code];
   inFinder('fitbox').hidden=!f;

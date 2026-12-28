@@ -121,7 +121,8 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   [Scryfall](https://scryfall.com/docs/syntax), straight from the visitor's browser, so its filters
   such as `t:instant c:red` work. The deck can be shown as stacks, pictures, a list or prices, and
   cards can be dragged between its parts. Each change edits one line of the saved deck list, so
-  "Edit as text" always shows the same deck.
+  "Edit as text" always shows the same deck. Cards in the search that are already in the deck have a check mark and
+  the number of copies. Add still works on them, for decks with more than one copy.
 - **What a deck list holds:** custom tags are kept as `#Ramp` after the card, the way Moxfield writes
   them. The format is the line `// Format: Commander`, and each line of the description starts with
   `//>`. Everything is in the one text, so public decks include it and `firestore.rules` does not need
