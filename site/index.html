@@ -207,7 +207,7 @@ footer p{max-width:75ch;margin:0 0 8px}a{color:var(--accent)}
 .dacts{display:flex;flex-wrap:wrap;gap:8px}
 .dtabs{margin-top:22px}.dtabs button{border:0;border-bottom:3px solid transparent;background:none;padding:10px 0;color:var(--soft)}.dtabs button:hover{color:var(--ink)}
 .dtabs [aria-pressed=true]{color:var(--ink);font-weight:650;border-color:var(--accent)}
-#dframe:not([data-tab=deck],[data-tab=add]) .dcols,#dframe:not([data-tab=recs]) #drecs,#dframe:not([data-tab=similar]) #dsimilar,#dframe:not([data-tab=swaps]) #dswaps,#dframe:not([data-tab=combos]) #dcombos,#dframe:not([data-tab=stats]) #dstats,#dframe:not([data-tab=test]) #dtest{display:none}
+#dframe:not([data-tab=deck],[data-tab=add]) .dcols,#dframe:not([data-tab=recs]) #drecs,#dframe:not([data-tab=similar]) #dsimilar,#dframe:not([data-tab=theme]) #dtheme,#dframe:not([data-tab=swaps]) #dswaps,#dframe:not([data-tab=combos]) #dcombos,#dframe:not([data-tab=stats]) #dstats,#dframe:not([data-tab=test]) #dtest{display:none}
 .alerts{list-style:none;margin:14px 0;padding:0;border-top:1px solid var(--line)}.alerts li{display:grid;grid-template-columns:190px 1fr auto;gap:4px 18px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .alerts b::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:3px;background:var(--dot)}.alerts .banned b{color:var(--down)}.alerts .banned{--dot:var(--down)}.alerts .changers{--dot:var(--tcg)}.alerts .loops{--dot:var(--cm)}
 .alerts .pv{color:inherit;text-decoration:underline;padding:3px 0;text-align:left}.alerts .sub{display:inline}
@@ -305,7 +305,7 @@ li:hover>.steps,.steps:focus-within{opacity:1}
 .alt img,.alt .noart{display:block;width:46px;height:64px;border-radius:3px;background:var(--line)}.alt .cash{text-align:right;white-space:nowrap}.alt .pv{font-weight:650;text-align:left}.near>p{margin:10px 0 0}
 .like{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.like i{display:inline-block;width:34px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--up) var(--w),var(--line) var(--w))}
 .saves{color:var(--up);font-weight:600}
-:is(#budgetpage,#dsimilar) .find{position:relative;max-width:560px;margin:18px 0 0}#budgetpage .find input{width:100%;height:52px;font-size:18px}#dsimilar .find input{width:100%}#dsimilar .simtop{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-top:18px}#dsimilar .find{flex:1 1 320px;margin:0}#simdeck{max-width:260px}#dsimilar .wanted{grid-template-columns:150px 1fr}#dsimilar .budfilts{gap:10px 18px}#dsimilar .rec{margin-top:18px}#deckpage #dsimilar h3{margin:0 0 6px;font-size:22px}#findlist .pv{padding:4px 0;font-size:14px;text-decoration:underline}
+:is(#budgetpage,#dsimilar) .find{position:relative;max-width:560px;margin:18px 0 0}#budgetpage .find input{width:100%;height:52px;font-size:18px}#dsimilar .find input{width:100%}#dsimilar .simtop{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-top:18px}#dsimilar .find{flex:1 1 320px;margin:0}#simdeck{max-width:260px}#dsimilar .wanted{grid-template-columns:150px 1fr}#dsimilar .budfilts{gap:10px 18px}#dsimilar .rec{margin-top:18px}#deckpage #dsimilar h3{margin:0 0 6px;font-size:22px}#themeform{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:18px}#themeform label{flex:0 1 460px}#themeform input{width:100%}#dtheme .ideas{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}#findlist .pv{padding:4px 0;font-size:14px;text-decoration:underline}
 .hints{position:absolute;z-index:10;left:0;right:0;top:100%;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 30px #0004}
 .hints :is(a,button){display:flex;width:100%;border:0;background:none;text-align:left;justify-content:space-between;gap:12px;padding:10px 14px;color:var(--ink);text-decoration:none}.hints :is(a,button):is(:hover,:focus,.on){background:var(--hover)}.hints span{color:var(--soft);white-space:nowrap}
 .pairs{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(370px,100%),1fr));gap:0 40px}
@@ -1211,11 +1211,11 @@ let tab='deck',dropping=false,seen=null;    // seen: the open deck, as drawDeck(
 function drawDeck(deck,own){
   const box=$('deckpage'),key=place+(own?'':' public');
   if($('dframe')?.dataset.for!==key){
-    tab='deck';recs=null;similar='';simShown=24;chosen=new Map();swapsShown=20;swapSay='';loopsShown=20;nearShown=20;clearTimeout(newsTimer);
+    tab='deck';recs=null;similar='';simShown=24;theme=noTheme();themeSay='';chosen=new Map();swapsShown=20;swapSay='';loopsShown=20;nearShown=20;clearTimeout(newsTimer);
     box.innerHTML=`<div id="dframe" data-tab="deck"><div id="dhead"></div>
-<div class="tabs dtabs" role="group" aria-label="Parts of the deck page">${[['deck','Deck'],...own?[['add','Add cards']]:[],...own?[['recs','Recommendations'],['similar','Similar cards'],['swaps','Cheaper swaps']]:[],['combos','Combos'],['stats','Statistics'],['test','Playtest']].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k==='deck'}">${n}</button>`).join('')}</div>
+<div class="tabs dtabs" role="group" aria-label="Parts of the deck page">${[['deck','Deck'],...own?[['add','Add cards']]:[],...own?[['recs','Recommendations'],['theme','By theme'],['similar','Similar cards'],['swaps','Cheaper swaps']]:[],['combos','Combos'],['stats','Statistics'],['test','Playtest']].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k==='deck'}">${n}</button>`).join('')}</div>
 <div class="dcols${own?' own':''}">${own?'<div id="findslot"></div>':''}<div id="dmain"><div class="dtools"><div id="dpicks"></div><label class="dfind">Find in deck<input id="dfind" type="search" autocomplete="off" placeholder="Name or tag"></label></div><div id="dlist"></div></div></div>
-<div id="drecs"></div><div id="dsimilar"></div><div id="dswaps"></div><div id="dcombos"></div><div id="dstats"></div><div id="dtest"></div><div id="dnews" role="status"></div></div>`;
+<div id="drecs"></div><div id="dtheme"></div><div id="dsimilar"></div><div id="dswaps"></div><div id="dcombos"></div><div id="dstats"></div><div id="dtest"></div><div id="dnews" role="status"></div></div>`;
     box.firstChild.dataset.for=key;
     if(own)$('findslot').replaceWith(finder);
   }
@@ -1228,6 +1228,7 @@ function drawDeck(deck,own){
   redraw('dhead',drawHead);redraw('dpicks',drawPicks);redraw('dlist',drawCards);
   if(tab==='stats')drawStats();
   if(tab==='recs')drawRecs();
+  if(tab==='theme')drawTheme();
   if(tab==='similar')drawSimilar();
   if(tab==='swaps')drawSwaps();
   if(tab==='combos')redraw('dcombos',drawCombos);
@@ -1378,6 +1379,99 @@ ${recs.sections.map(s=>{const n=recShown[s.key]??(s.key==='fit'?12:6);return`<se
   });
 }
 
+// Cards for a theme the visitor types, found at Scryfall. themes.js turns the words into searches, and each search
+// is a section on the page. parts: [{title, q, art, lead, cards, next, shown, done}].
+const noTheme=()=>({text:'',asked:'',key:'',failed:'',found:[],parts:[]});
+const IDEAS=['Vampires','Dragons','Life gain','Tokens','Graveyard','Artifacts','Under the sea','Spooky','Group hug','Cats with equipment'];
+let theme=noTheme(),themeSay='',themeMost='',themeFits=true,themeMade=null,kindList=null;
+function creatureTypes(){
+  if(kindList)return kindList;
+  const all=new Set();
+  for(const i of facts.values())if(/Creature|Kindred/.test(i.type)&&Object.values(i.legal).some(x=>x!=='-'))for(const k of(i.type.split(' // ')[0].split('—')[1]??'').replace('Time Lord','').trim().split(/\s+/))if(k.length>1)all.add(k);
+  return kindList=[...all,'Time Lord'];
+}
+// What keeps a search within the deck, in Scryfall's words. Without a commander, a Commander deck can still be any colors.
+function themeLimits(){
+  const f=rules.FORMATS[seen.meta.code],colors=rules.identity(seen.v.rows)??(f?.lead?null:fitsDeck().colors);
+  return{format:f,limited:!!f||colors!=null,code:f?' f:'+seen.meta.code:'',colors:colors==null?'':' id<='+(colors.toLowerCase()||'c'),
+    leads:!!f?.lead&&!seen.v.rows.some(r=>r.part==='Commander')};
+}
+const themeKey=()=>{const l=themeLimits();return[seen.key,theme.asked,themeFits&&l.code,themeFits&&l.colors].join('|')};
+async function startTheme(){
+  const text=theme.text.trim();
+  if(!themeMade)try{themeMade=await import('./themes.js')}catch(e){console.error(e);themeSay='The themes did not load. Reload the page to try again.';return drawTheme()}
+  if(!$('dtheme')||!rules)return;
+  const found=themeMade.readTheme(text,creatureTypes()),{leads,code,colors}=themeLimits();
+  themeSay=text&&!found.length?'Type what the deck is about, such as a creature type or something the cards do.':'';
+  theme={text,asked:found.length?text:'',key:'',failed:'',found,parts:themeMade.searches(found,leads).map(p=>({...p,q:`${p.q} game:paper${p.lead?code:themeFits?code+colors:''}`,cards:[],next:null,shown:p.lead?6:12,done:false}))};
+  theme.key=themeKey();
+  drawTheme();fillTheme();
+}
+// The cards of a section that can be shown. A card stands in the first section it is in.
+function themeCards(at){
+  const most=parseFloat(themeMost)||Infinity,above=new Set();
+  if(!theme.parts[at].lead)for(const p of theme.parts.slice(0,at))if(!p.lead)for(const c of p.cards.filter(c=>c.price<=most).slice(0,12))above.add(c.name);
+  return theme.parts[at].cards.filter(c=>!above.has(c.name)&&(most===Infinity||c.price<=most));
+}
+function themeCard(c,part){
+  const name=oneName(c.name),pics=c.image_uris??c.card_faces?.[0]?.image_uris,set=c.set.toUpperCase(),num=c.collector_number;
+  // For a picture it matters which version it is, so that one is shown and added when the shops have it.
+  const same=part.art&&printings({name,fin:'',set,num:num.toLowerCase()}),exact=same?.ok&&same.found.some(x=>x.lo<Infinity);
+  const face=exact?same.found.reduce(cheaper):cheapestFace(name),img=part.art&&/^https:\/\/cards\.scryfall\.io\//.test(pics?.normal)?pics.normal:picture(face);
+  return{name,face,img,price:exact?face.lo:lowest(name),version:exact?`${name} (${set}) ${num}`:''};
+}
+// Searches for what is still missing, one section after the other, because Scryfall asks for a pause between searches.
+async function fillTheme(){
+  const mine=theme;if(mine.busy)return;
+  mine.busy=true;mine.failed='';
+  for(const[at,p]of mine.parts.entries()){
+    for(let pages=0;pages<4&&(!p.done||p.next&&themeCards(at).length<p.shown);pages++){
+      try{
+        const got=await scryfall(p.next??'https://api.scryfall.com/cards/search?'+new URLSearchParams({q:p.q,order:'edhrec'}));
+        if(theme!==mine||!$('dtheme'))return;
+        p.cards.push(...got.data.map(c=>themeCard(c,p)));
+        p.next=got.has_more&&/^https:\/\/api\.scryfall\.com\//.test(got.next_page)?got.next_page:null;
+      }catch(e){
+        if(theme!==mine||!$('dtheme'))return;
+        console.error(e);mine.busy=false;
+        // A refusal for too many searches also looks like no connection to the page.
+        mine.failed=e instanceof TypeError?'Scryfall did not answer. Check your connection, or wait a minute, and try again.':e.message;
+        if(tab==='theme')drawTheme();
+        return;
+      }
+      p.done=true;
+    }
+    if(tab==='theme')drawTheme();
+  }
+  mine.busy=false;
+}
+function moreTheme(at){theme.parts[at].shown+=12;drawTheme();fillTheme()}
+function drawTheme(){
+  const box=$('dtheme');
+  if(!rules||!names){box.innerHTML=`<p class="empty">${factsFailed?'The themes did not load. Reload the page to try again.':'Loading themes'}</p>`;return}
+  // Another commander or format asks for other cards.
+  if(theme.asked&&theme.key!==themeKey()){theme.text=theme.asked;startTheme();return}
+  const{format,limited}=themeLimits(),have=new Set(seen.v.rows.filter(r=>r.part!=='Maybeboard').map(r=>oneName(r.name))),caps=cur==='DKK'?[5,20,50,150]:[1,3,10,25];
+  const tile=(c,p,at)=>{const got=have.has(c.name);
+    return`<li><button class="face" ${c.face?`data-open="${esc(c.face.id)}"`:'disabled'} aria-label="Prices of ${esc(c.name)}"><span>${esc(c.name)}</span>${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy" width="488" height="680">`:''}</button><b>${esc(c.name)}</b><span>${c.price<Infinity?money(c.price):noPrice()} ${changerMark(c.name)}</span>${ownMark(c.name)}<button class="btn" ${c.version&&!p.lead?`data-addversion="${esc(c.version)}"`:`data-addcard="${esc(c.name)}"`}${p.lead?' data-part="Commander"':''} data-key="theme ${at} ${esc(c.name)}"${got?' disabled':''} aria-label="${got?'In the deck':p.lead?'Add as commander':'Add'}: ${esc(c.name)}">${got?'✓ In the deck':p.lead?'Add as commander':'Add'}</button></li>`};
+  const section=(p,at)=>{
+    const cards=themeCards(at),head=`<h3>${esc(p.title)}</h3>`;
+    if(!p.done)return!theme.failed&&theme.parts.slice(0,at).every(x=>x.done)?`<section class="rec">${head}<p class="sub">Searching</p></section>`:'';
+    if(!cards.length)return'';
+    return`<section class="rec">${head}${p.art?'<p class="sub">Matched by what the picture shows, not by what the card does. Add puts in the version with this picture.</p>':'<p class="sub"></p>'}<ul>${cards.slice(0,p.shown).map(c=>tile(c,p,at)).join('')}</ul>${cards.length>p.shown||p.next?`<button class="btn" data-moretheme="${at}" data-key="moretheme ${at}" aria-label="Show more: ${esc(p.title)}">Show more</button>`:''}</section>`;
+  };
+  const ready=theme.parts.every(p=>p.done),none=theme.asked&&ready&&!theme.parts.some((p,at)=>themeCards(at).length),guess=theme.found.filter(t=>t.guess).map(t=>t.name);
+  const near=guess.length&&ready?themeMade.meant(guess[0],creatureTypes()):'';
+  redraw('dtheme',()=>`<form id="themeform"><label>What should the deck be about?<input id="themefind" type="search" autocomplete="off" maxlength="100" placeholder="Vampires that gain life" value="${esc(theme.text)}"></label><button class="btn main" data-key="themego">Suggest cards</button></form>
+${themeSay?`<p class="bad" role="alert">${esc(themeSay)}</p>`:''}
+${theme.asked?`<div class="budfilts rtop">${pick('thememost','Highest price',[['','Any price'],...caps.map(n=>[String(n),'Up to '+money(n)])],themeMost)}${limited?`<label class="tick"><input type="checkbox" id="themefits"${themeFits?' checked':''}>${format?`Only cards that fit this ${esc(format.name)} deck`:"Only cards in this deck's colors"}</label>`:''}</div>
+<p class="sub" role="status">${none?`No cards found for ${esc(theme.asked)}. ${themeFits&&limited?'Untick “Only cards” above, or try':'Try'} other words${themeMost?' or any price':''}.`:`Theme: ${theme.found.map(t=>esc(t.name)).join(' + ')}. The cards played most in Commander come first.${guess.length?` The page has no list for ${esc(guess.join(' and '))}, so it looks for the word on the cards.`:''}`}</p>
+${near?`<p class="sub">Did you mean <button class="pv" data-themego="${esc(near)}">${esc(near)}</button>?</p>`:''}
+${theme.parts.map(section).join('')}${theme.failed?`<section class="rec"><p class="bad" role="alert">${esc(theme.failed)}</p><button class="btn" data-themeagain data-key="themeagain">Try again</button></section>`:''}`
+:`<p class="sub">Type a creature type, something the cards do, or a look, and combine them if you like. Or try one of these:</p><div class="ideas">${IDEAS.map(t=>`<button class="btn" type="button" data-themego="${t}">${t}</button>`).join('')}</div>`}
+${theme.asked?'<p class="sub">Cards are found through <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>, by what players have tagged them with, their type and their rules text. It is a rule of thumb, so read a card before you add it.</p>':''}`);
+}
+
 // Cards with an effect like another card's, at any price. similar: the card they are compared with.
 let similar='',simShown=24,simFits=true,simPicks={most:'',type:'',sort:'like'},simMade=null;
 const SIMPICKS={simmost:'most',simtype:'type',simsort:'sort'},simFiles=new Map();    // what was read from data/alike, by file number
@@ -1518,6 +1612,7 @@ function openTab(name){
   $('dframe').querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===name));
   if(name==='stats')drawStats();
   if(name==='recs'){recs=null;drawRecs()}
+  if(name==='theme')drawTheme();
   if(name==='similar')drawSimilar();
   if(name==='combos')redraw('dcombos',drawCombos);
   if(name==='swaps')drawSwaps();
@@ -1822,7 +1917,11 @@ $('deckpage').onclick=e=>{
   else if(d.tab){openTab(d.tab);if(!b.closest('.dtabs')){$('dnews').innerHTML='';$('dframe').querySelector('.dtabs').scrollIntoView({block:'start'})}}
   else if(d.similar)openSimilar(d.similar);
   else if('moresimilar' in d){simShown+=24;drawSimilar()}
-  else if(d.addcard)addCard(id,d.addcard,'Main deck');
+  else if(d.themego){theme.text=d.themego;startTheme()}
+  else if(d.moretheme)moreTheme(+d.moretheme);
+  else if('themeagain' in d){fillTheme();drawTheme()}
+  else if(d.addversion)changeText(id,insertLine(decks[id].text,'Main deck',`1 ${d.addversion}`));
+  else if(d.addcard)addCard(id,d.addcard,d.part||'Main deck');
   else if(d.morerecs){recShown[d.morerecs]=(recShown[d.morerecs]??(d.morerecs==='fit'?12:6))+12;drawRecs()}
   else if('newrecs' in d){recs=null;drawRecs()}
   else if(b.closest('#dswaps'))pressSwap(b);
@@ -1874,6 +1973,8 @@ $('deckpage').onchange=e=>{
   if(id==='deckdir')sortDeck(deckSort.by,value);
   if(id==='recmost'){recMost=value;store.set('recmost',value);recs=null;drawRecs()}
   if(id==='simdeck'&&value)openSimilar(value);
+  if(id==='thememost'){themeMost=value;for(const p of theme.parts)p.shown=12;drawTheme();fillTheme()}
+  if(id==='themefits'){themeFits=e.target.checked;drawTheme()}
   if(id==='simfits'||id in SIMPICKS){if(id==='simfits')simFits=e.target.checked;else simPicks[SIMPICKS[id]]=value;simShown=24;drawSimilar()}
   if(id==='swapover'){swapOver=value;store.set('swapover',value);swapsShown=20;drawSwaps()}
   if(id==='recnogc'){recNoGc=e.target.checked;store.set('recnogc',recNoGc);recs=null;drawRecs()}
@@ -1888,7 +1989,9 @@ $('deckpage').onchange=e=>{
 $('deckpage').oninput=e=>{
   if(e.target.id==='dfind'){deckFind=e.target.value;redraw('dlist',drawCards)}
   if(e.target.id==='simfind'){hintAt=-1;drawHints('sim')}
+  if(e.target.id==='themefind')theme.text=e.target.value;
 };
+$('deckpage').addEventListener('submit',e=>{if(e.target.id==='themeform'){e.preventDefault();startTheme()}});
 $('deckpage').onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='dname')e.target.blur();if(e.target.id==='simfind')hintKeys(e,'sim')};
 $('deckpage').addEventListener('focusout',e=>{if(e.target.id==='simfind')hideHints('sim')});
 addEventListener('keydown',e=>{

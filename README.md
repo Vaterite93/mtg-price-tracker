@@ -53,6 +53,7 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
 | `site/deck-rules.js` | What each format allows, and the deck statistics |
 | `site/playtest.js` | The table for trying out a deck |
 | `site/recommend.js` | Which cards to recommend for a deck |
+| `site/themes.js` | Turns a typed theme into card searches |
 | `site/alternatives.js` | Picks cheaper or similar cards by price, format and colors |
 | `site/combos.js` | Finds the combos in a deck |
 | `site/games.js` | Works out the win rates |
@@ -136,6 +137,10 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   by searching its rules text, in `DOES`. `site/recommend.js` finds what stands out in the deck and picks
   legal cards that share it, the most played in Commander first (MTGJSON's `edhrecRank`). It is a rule
   of thumb: a card with unusual wording can be missed.
+- **By theme** in the deck builder suggests cards for a theme the visitor types, such as "vampires that gain life".
+  `site/themes.js` knows about 80 themes and what people call them (`KNOWN`), and every creature type. It turns them into
+  searches that the browser sends to Scryfall, mostly with the tags from Scryfall Tagger. Other words are looked for in the
+  tags, rules text, names and pictures. Add a theme there when a common one is missing.
 - **Budget alternatives:** every card worth $0.50 or more gets a list of cheaper cards that do the same job. They
   are on the Budget finder page, in the window of each card, and under Cheaper swaps in a deck. `alternatives.py` compares
   what cards do (the patterns in `JOBS`), the wording of their rules text and the tags players gave them at
