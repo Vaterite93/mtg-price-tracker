@@ -4,7 +4,8 @@
 // looked for in the photo, the card is straightened, and the same fingerprint is made from it. The card whose
 // fingerprint differs in the fewest bits is the answer. fingerprint() must stay the same as in scan_data.py.
 const W=32,H=44;    // the size a card is shrunk to
-const LIGHT=192,COLOR=32,BITS=LIGHT+2*COLOR,WORDS=BITS/32;
+const BITS=256,WORDS=BITS/32;
+const NEAR=9,CALM=6;    // as in scan_data.py
 const SURE=.21,LEAD=.04;    // a match may differ in this share of the bits, and must beat every other card by this much
 const MAYBE=.33;    // below this it is worth lining the card up better
 
@@ -15,44 +16,54 @@ const order=n=>{
   for(let sum=1;all.length<n;sum++)for(let x=0;x<=sum&&all.length<n;x++)all.push([sum-x,x]);
   return all;
 };
-const LIGHTS=order(LIGHT),COLORS=order(COLOR),MOST=Math.max(...LIGHTS.flat())+1;
+const WANTED=order(BITS),MOST=Math.max(...WANTED.flat())+1;
 const ACROSS=waves(W,MOST),DOWN=waves(H,MOST);
-function shapes(plane,wanted,out,at){
-  const most=Math.max(...wanted.flat())+1,half=new Float32Array(H*most);
-  for(let y=0;y<H;y++)for(let k=0;k<most;k++){
+function shapes(plane){
+  const half=new Float32Array(H*MOST),out=new Float32Array(BITS);
+  for(let y=0;y<H;y++)for(let k=0;k<MOST;k++){
     let sum=0;const wave=ACROSS[k];
     for(let x=0;x<W;x++)sum+=plane[y*W+x]*wave[x];
-    half[y*most+k]=sum;
+    half[y*MOST+k]=sum;
   }
-  for(const[v,u]of wanted){
+  WANTED.forEach(([v,u],i)=>{
     let sum=0;const wave=DOWN[v];
-    for(let y=0;y<H;y++)sum+=half[y*most+u]*wave[y];
-    out[at++]=sum;
+    for(let y=0;y<H;y++)sum+=half[y*MOST+u]*wave[y];
+    out[i]=sum;
+  });
+  return out;
+}
+// The average around each cell. Past the edge of the card, the outermost cells are repeated.
+function surroundings(plane){
+  const side=NEAR>>1,half=new Float32Array(W*H),out=new Float32Array(W*H),within=(v,n)=>v<0?0:v>=n?n-1:v;
+  for(let y=0;y<H;y++)for(let x=0,sum=0;x<W;x++){
+    if(x)sum+=plane[y*W+within(x+side,W)]-plane[y*W+within(x-side-1,W)];else for(let i=-side;i<=side;i++)sum+=plane[y*W+within(i,W)];
+    half[y*W+x]=sum;
   }
+  for(let x=0;x<W;x++)for(let y=0,sum=0;y<H;y++){
+    if(y)sum+=half[within(y+side,H)*W+x]-half[within(y-side-1,H)*W+x];else for(let i=-side;i<=side;i++)sum+=half[within(i,H)*W+x];
+    out[y*W+x]=sum/(NEAR*NEAR);
+  }
+  return out;
 }
 // cells: W x H x 3 numbers, red, green and blue. limits: what counts as a 1 for each bit.
+// Each cell counts as lighter or darker than its surroundings, in proportion to the contrast there. The shine
+// and colors of a foil change slowly across the card, so this leaves most of them out.
 export function fingerprint(cells,limits){
-  const n=W*H,light=new Float32Array(n),warm=new Float32Array(n),blue=new Float32Array(n),found=new Float32Array(BITS);
-  for(let i=0;i<n;i++){
-    const r=cells[3*i],g=cells[3*i+1],b=cells[3*i+2];
-    light[i]=.299*r+.587*g+.114*b;warm[i]=r-g;blue[i]=(r+g)/2-b;
-  }
-  shapes(light,LIGHTS,found,0);shapes(warm,COLORS,found,LIGHT);shapes(blue,COLORS,found,LIGHT+COLOR);
-  // How bright the photo is should not matter, so everything is measured against how much the light varies.
-  let size=0;for(let i=0;i<LIGHT;i++)size+=found[i]**2;
-  size=Math.sqrt(size/LIGHT)||1;
-  const bits=new Uint32Array(WORDS);
-  for(let i=0;i<BITS;i++)if(found[i]/size>limits[i])bits[i>>5]|=1<<(i&31);
+  const light=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++)light[i]=.299*cells[3*i]+.587*cells[3*i+1]+.114*cells[3*i+2];
+  const level=surroundings(light),spread=light.map((v,i)=>(v-level[i])**2),contrast=surroundings(spread);
+  const found=shapes(light.map((v,i)=>(v-level[i])/(Math.sqrt(Math.max(contrast[i],0))+CALM))),bits=new Uint32Array(WORDS);
+  for(let i=0;i<BITS;i++)if(found[i]>limits[i])bits[i>>5]|=1<<(i&31);
   return bits;
 }
 
 const ones=v=>{v-=v>>>1&0x55555555;v=(v&0x33333333)+(v>>>2&0x33333333);return Math.imul(v+(v>>>4)&0x0f0f0f0f,0x01010101)>>>24};
 const apart=(all,at,bits)=>{let n=0;for(let w=0;w<WORDS;w++)n+=ones(all[at*WORDS+w]^bits[w]);return n};
 
-// The file from scan_data.py: "MTGS", the number of cards, a limit per bit, 8 bytes of each Scryfall id, then the bits.
+// The file from scan_data.py: "MTG2", the number of cards, a limit per bit, 8 bytes of each Scryfall id, then the bits.
 export function readPrints(buffer){
   const head=new DataView(buffer);
-  if(head.getUint32(0)!==0x4d544753)throw new Error('Not a scanner file');
+  if(head.getUint32(0)!==0x4d544732)throw new Error('Not a scanner file');
   const n=head.getUint32(4,true),ids=8+BITS*4,bits=ids+n*8;
   if(buffer.byteLength!==bits+n*WORDS*4)throw new Error('The scanner file is not complete');
   const bytes=new Uint8Array(buffer,ids,n*8);
@@ -100,9 +111,9 @@ function edges(image){
   return{w,h,f,strong,angle};
 }
 const between=(a,b)=>{const d=Math.abs(a-b)%Math.PI;return Math.min(d,Math.PI-d)};
-export function findQuads(image,most=12){
+export function findQuads(image,most=24){
   const{w,h,f,strong,angle}=edges(image),far=Math.ceil(Math.hypot(w,h)),votes=new Float32Array(TURN*2*far);
-  const levels=Float32Array.from(strong).sort(),limit=Math.max(24,levels[levels.length*.8|0]);
+  const levels=Float32Array.from(strong).sort(),limit=14;
   // Only the peak across an edge votes, and each vote counts the same however strong the edge is.
   const peak=new Uint8Array(w*h);
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
@@ -122,7 +133,7 @@ export function findQuads(image,most=12){
   for(let t=0;t<TURN;t++)for(let r=1;r<2*far-1;r++){const v=smooth(t,r);if(v>18)all.push([v,t,r])}
   all.sort((a,b)=>b[0]-a[0]);
   for(const[v,t,r]of all){
-    if(lines.length>=36)break;
+    if(lines.length>=40)break;
     const a=t*Math.PI/TURN,rho=r-far;
     if(lines.some(l=>{const d=Math.abs(l.t-t),wrap=d>TURN/2;return Math.min(d,TURN-d)<=4&&Math.abs(l.rho-(wrap?-rho:rho))<=3}))continue;
     lines.push({t,a,rho,v});
@@ -165,7 +176,7 @@ export function findQuads(image,most=12){
   const kept=[];
   for(const{q}of quads){
     if(kept.length>=most)break;
-    if(!kept.some(k=>k.every((c,i)=>Math.hypot(c[0]-q[i][0],c[1]-q[i][1])<3)))kept.push(q);
+    if(!kept.some(k=>k.every((c,i)=>Math.hypot(c[0]-q[i][0],c[1]-q[i][1])<6)))kept.push(q);
   }
   return kept.map(q=>q.map(([x,y])=>[x*f,y*f]));
 }
@@ -199,13 +210,13 @@ function lineUp(image,prints,quad,at){
 // kin(i): something that is the same for all printings of one card.
 // frame: where the visitor was asked to hold the card, tried as well as the quads that were found.
 export function recognize(image,prints,kin,frame){
-  const{n,bits,limits}=prints,seen=findQuads(image),quads=[...seen,...frame?[frame]:[],...seen.slice(0,8).map(addBorder)];
+  const{n,bits,limits}=prints,seen=findQuads(image),quads=[...seen,...frame?[frame]:[],...seen.slice(0,12).map(addBorder)];
   let looks=[];
   // The nearest cards to one straightened picture, at most one printing of each.
   const look=quad=>{
     const print=fingerprint(straighten(image,quad),limits),near=[];
     for(let i=0;i<n;i++){
-      let d=0;for(let w=0,p=i*WORDS;w<WORDS;w++)d+=ones(bits[p+w]^print[w]);
+      let d=0;const limit=near.length<4?BITS:near[3].d;for(let w=0,p=i*WORDS;w<WORDS&&d<limit;w++)d+=ones(bits[p+w]^print[w]);
       if(near.length<4||d<near.at(-1).d){
         const who=kin(i),same=near.findIndex(x=>x.who===who);
         if(same>=0){if(near[same].d<=d)continue;near.splice(same,1)}
@@ -214,11 +225,12 @@ export function recognize(image,prints,kin,frame){
     }
     return near.map(x=>({...x,quad}));
   };
-  for(const q of quads)for(const turned of[q,flip(q)]){
-    looks.push(...look(turned));
-    const[a,b]=looks.slice(-4);
-    if(a&&b&&a.d<BITS*.16&&b.d-a.d>BITS*.08)break;    // no doubt about this one
-  }
+  // Most cards are held upright, so only look at them upside down when that finds nothing.
+  const clear=tries=>tries.some(q=>{
+    const[a,b]=look(q);looks.push(a,b);
+    return a.d<BITS*.16&&b.d-a.d>BITS*.08;    // no doubt about this one
+  });
+  if(!clear(quads))clear(seen.slice(0,10).map(flip));
   if(!looks.length)return null;
   looks.sort((a,b)=>a.d-b.d);
   const tried=new Map();
