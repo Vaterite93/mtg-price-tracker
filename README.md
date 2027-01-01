@@ -221,6 +221,7 @@ and the Wizards of the Coast Fan Content Policy.
 - **Card scanner:** `build.py` fetches Scryfall's small picture of every card and `scan_data.py` shrinks each to a fingerprint
   of 256 bits, in `data/scan.bin`. The browser looks for the card's edges in the camera picture, makes the same fingerprint
   and picks the nearest. Pictures never leave the device. Each build keeps the fingerprints it has and only fetches new cards,
-  and cards from the last 30 days again. If how a fingerprint is made changes, it has to change in both files, and the
-  old `scan.bin` must not be reused. Printings with the same picture look alike to the scanner, so the visitor picks
+  and cards from the last 30 days again. A fingerprint holds how each part of the card
+  differs from what is around it, not its color or brightness, so that the shine of foils matters little. If how it is
+  made changes, it has to change in both files together with `MAGIC`, and the next build then makes all of them again. Printings with the same picture look alike to the scanner, so the visitor picks
   the version, and foil is a tick box. The camera needs an `https` address, or `localhost`.

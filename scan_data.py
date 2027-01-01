@@ -17,9 +17,10 @@ from PIL import Image
 PICTURE = "https://cards.scryfall.io/small/front/{}/{}/{}.jpg"     # Scryfall sets no limit for its picture server
 AGENT = {"User-Agent": "mtg-price-tracker/1.0"}
 W, H = 32, 44
-LIGHT, COLOR = 192, 32
-BITS = LIGHT + 2 * COLOR
-MAGIC = b"MTGS"
+BITS = 256
+NEAR = 9        # how many cells wide the surroundings are that each cell is compared with
+CALM = 6        # keeps noise in an even area from counting as contrast
+MAGIC = b"MTG2"     # change this when fingerprints are made in another way, so that all are made again
 
 
 def order(n):
@@ -41,13 +42,26 @@ def shapes(plane, wanted):
     return grid[:, down, across]
 
 
+def surroundings(plane):
+    """The average around each cell. Past the edge of the card, the outermost cells are repeated."""
+    side = NEAR // 2
+    total = np.pad(plane, ((0, 0), (side, side), (side, side)), mode="edge").astype(np.float64)
+    total = np.pad(total.cumsum(1).cumsum(2), ((0, 0), (1, 0), (1, 0)))
+    return ((total[:, NEAR:, NEAR:] - total[:, :-NEAR, NEAR:] - total[:, NEAR:, :-NEAR] + total[:, :-NEAR, :-NEAR])
+            / NEAR ** 2)
+
+
 def measure(cells):
-    """What the fingerprints are made of. cells: pictures as an array of n x H x W x 3."""
+    """What the fingerprints are made of. cells: pictures as an array of n x H x W x 3.
+
+    Each cell counts as lighter or darker than its surroundings, in proportion to the contrast there. The shine
+    and colors of a foil change slowly across the card, so this leaves most of them out.
+    """
     r, g, b = np.moveaxis(cells.astype(np.float32), -1, 0)
-    light = shapes(.299 * r + .587 * g + .114 * b, order(LIGHT))
-    found = np.concatenate([light, shapes(r - g, order(COLOR)), shapes((r + g) / 2 - b, order(COLOR))], axis=1)
-    size = np.sqrt((light ** 2).mean(axis=1, keepdims=True))
-    return found / np.where(size > 0, size, 1)
+    light = .299 * r + .587 * g + .114 * b
+    light = light - surroundings(light)
+    light = light / (np.sqrt(np.maximum(surroundings(light ** 2), 0)) + CALM)
+    return shapes(light.astype(np.float32), order(BITS))
 
 
 def fingerprints(measures, limits):
