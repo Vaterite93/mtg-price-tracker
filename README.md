@@ -141,6 +141,9 @@ repositories after 60 days without activity; re-enable it from the Actions tab.
   `site/themes.js` knows about 80 themes and what people call them (`KNOWN`), and every creature type. It turns them into
   searches that the browser sends to Scryfall, mostly with the tags from Scryfall Tagger. Other words are looked for in the
   tags, rules text, names and pictures. Add a theme there when a common one is missing.
+- **EDHREC:** both of those tabs link to [EDHREC](https://edhrec.com)'s pages for the deck's commander and themes. They are
+  only links, made in `site/edhrec.js`. EDHREC has no public API, and its [terms](https://edhrec.com/terms) don't allow
+  automated searches or showing its lists elsewhere. A theme without a page there gets no link; add it to `SAME` or `PAGES`.
 - **Budget alternatives:** every card worth $0.50 or more gets a list of cheaper cards that do the same job. They
   are on the Budget finder page, in the window of each card, and under Cheaper swaps in a deck. `alternatives.py` compares
   what cards do (the patterns in `JOBS`), the wording of their rules text and the tags players gave them at
