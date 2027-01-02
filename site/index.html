@@ -305,7 +305,7 @@ li:hover>.steps,.steps:focus-within{opacity:1}
 .alt img,.alt .noart{display:block;width:46px;height:64px;border-radius:3px;background:var(--line)}.alt .cash{text-align:right;white-space:nowrap}.alt .pv{font-weight:650;text-align:left}.near>p{margin:10px 0 0}
 .like{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.like i{display:inline-block;width:34px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--up) var(--w),var(--line) var(--w))}
 .saves{color:var(--up);font-weight:600}
-:is(#budgetpage,#dsimilar) .find{position:relative;max-width:560px;margin:18px 0 0}#budgetpage .find input{width:100%;height:52px;font-size:18px}#dsimilar .find input{width:100%}#dsimilar .simtop{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-top:18px}#dsimilar .find{flex:1 1 320px;margin:0}#simdeck{max-width:260px}#dsimilar .wanted{grid-template-columns:150px 1fr}#dsimilar .budfilts{gap:10px 18px}#dsimilar .rec{margin-top:18px}#deckpage #dsimilar h3{margin:0 0 6px;font-size:22px}#themeform{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:18px}#themeform label{flex:0 1 460px}#themeform input{width:100%}#dtheme .ideas{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}#findlist .pv{padding:4px 0;font-size:14px;text-decoration:underline}
+:is(#budgetpage,#dsimilar) .find{position:relative;max-width:560px;margin:18px 0 0}#budgetpage .find input{width:100%;height:52px;font-size:18px}#dsimilar .find input{width:100%}#dsimilar .simtop{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-top:18px}#dsimilar .find{flex:1 1 320px;margin:0}#simdeck{max-width:260px}#dsimilar .wanted{grid-template-columns:150px 1fr}#dsimilar .budfilts{gap:10px 18px}#dsimilar .rec{margin-top:18px}#deckpage #dsimilar h3{margin:0 0 6px;font-size:22px}#themeform{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:18px}#themeform label{flex:0 1 460px}#themeform input{width:100%}#deckpage .edhrec{margin:18px 0 0}#deckpage .edhrec h3{margin:0 0 2px;font-size:16px}.edhrec p{margin:0}.edhrec span{margin-right:10px}.edhrec a{display:inline-block;padding:8px 0;margin-right:14px}#dtheme .ideas{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}#findlist .pv{padding:4px 0;font-size:14px;text-decoration:underline}
 .hints{position:absolute;z-index:10;left:0;right:0;top:100%;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 30px #0004}
 .hints :is(a,button){display:flex;width:100%;border:0;background:none;text-align:left;justify-content:space-between;gap:12px;padding:10px 14px;color:var(--ink);text-decoration:none}.hints :is(a,button):is(:hover,:focus,.on){background:var(--hover)}.hints span{color:var(--soft);white-space:nowrap}
 .pairs{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(370px,100%),1fr));gap:0 40px}
@@ -1353,6 +1353,17 @@ ${maybe.length?`<h3>${count(maybe.length,'combo')} that ${maybe.length===1?'need
 }
 const changerMark=name=>facts?.get(name)?.extra.changer&&isCommander(seen.v,seen.meta)?'<span class="gc">Game Changer</span>':'';
 
+// Links to what EDHREC recommends for the deck's commander and themes. Its pages are about Commander only.
+let E=null;
+function edhrecLinks(themes,both){
+  const{v,meta}=seen;if(!E||meta.code&&meta.code!=='commander')return'';
+  const all=E.links(edhrecLeads(v.rows),themes,both);
+  return all.length?`<div class="edhrec"><h3>Recommended on EDHREC</h3>${all.map(g=>`<p><span>${esc(g.about)}:</span> ${g.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener" aria-label="${esc(g.about)}, ${esc(l.text)}, on EDHREC">${esc(l.text)}</a>`).join(' ')}</p>`).join('')}${all[0].links.length>1&&edhrecLeads(v.rows).length?'<p class="sub">EDHREC has no page for a theme that nobody plays with this commander.</p>':''}</div>`:'';
+}
+// One or two commanders have a page. Anything else is not a finished choice.
+function edhrecLeads(rows){const all=rows.filter(r=>r.part==='Commander'&&r.info);return all.length<3?all.map(r=>({name:r.name,pair:r.info.extra.pair})):[]}
+const loadEdhrec=async()=>{if(!E)try{E=await import('./edhrec.js')}catch(e){console.error(e)}};
+
 // The recommendations stay as they are while cards are added, so that nothing moves under the pointer.
 let recs=null,recsMade=null,recShown={},recMost=store.get('recmost',''),recNoGc=store.get('recnogc',false);
 const recKey=()=>[seen.key,seen.meta.code,rules.identity(seen.v.rows),cur,on,usingLow].join();
@@ -1361,6 +1372,7 @@ async function drawRecs(){
   if(!rules)return say(factsFailed?'The recommendations did not load. Reload the page to try again.':'Loading recommendations');
   if(!seen.v.rows.some(r=>r.info&&(r.part==='Main deck'||r.part==='Commander')&&firstType(r.card)!=='L'))return say('Add a commander or a few cards first. The recommendations are based on what the deck does.');
   if(!recsMade)try{recsMade=await import('./recommend.js')}catch(e){console.error(e);return say('The recommendations did not load. Reload the page to try again.')}
+  await loadEdhrec();
   if(tab!=='recs'||!$('drecs'))return;
   if(recs?.key!==recKey()){
     const{colors,allowed}=fitsDeck(),most=parseFloat(recMost)||Infinity,priced=new Map();
@@ -1376,6 +1388,7 @@ async function drawRecs(){
       return`<li><button class="face" ${face?`data-open="${esc(face.id)}"`:'disabled'} aria-label="Prices of ${esc(c.name)}"><span>${esc(c.name)}</span>${picture(face)?`<img src="${picture(face)}" alt="" loading="lazy" width="488" height="680">`:''}</button><b>${esc(c.name)}</b><span>${money(recs.priced.get(c.name))} ${changerMark(c.name)}</span>${ownMark(c.name)}<span class="sub why">${c.why.map(esc).join(', ')}${loops?`${c.why.length?'. ':''}Completes ${count(loops,'combo')}`:''}</span><button class="btn" data-addcard="${esc(c.name)}" data-key="${key} ${esc(c.name)}"${have.has(c.name)?' disabled':''} aria-label="${have.has(c.name)?'Added':'Add'} ${esc(c.name)}">${have.has(c.name)?'✓ Added':'Add'}</button></li>`};
     return`<div class="rtop">${pick('recmost','Highest price',[['','Any price'],...most.map(n=>[String(n),'Up to '+money(n)])],recMost)}${isCommander(seen.v,seen.meta)?`<label class="tick"><input type="checkbox" id="recnogc"${recNoGc?' checked':''}>Leave out Game Changers</label>`:''}<button class="btn" data-newrecs data-key="newrecs">Update to match the deck</button></div>
 <p class="sub">${recs.themes.length?`This deck is about: ${recs.themes.map(esc).join(', ')}. `:''}The cards share what the deck does, and those played most in Commander come first.</p>
+${edhrecLinks(recs.themes)}
 ${recs.sections.map(s=>{const n=recShown[s.key]??(s.key==='fit'?12:6);return`<section class="rec"><h3>${s.name}</h3><p class="sub">${s.note}</p>${s.cards.length?`<ul>${s.cards.slice(0,n).map(c=>tile(c,s.key)).join('')}</ul>${s.cards.length>n?`<button class="btn" data-morerecs="${s.key}" data-key="more ${s.key}" aria-label="Show more: ${s.name}">Show more</button>`:''}`:'<p class="sub">No cards within this price.</p>'}</section>`}).join('')}`;
   });
 }
@@ -1401,6 +1414,7 @@ const themeKey=()=>{const l=themeLimits();return[seen.key,theme.asked,themeFits&
 async function startTheme(){
   const text=theme.text.trim();
   if(!themeMade)try{themeMade=await import('./themes.js')}catch(e){console.error(e);themeSay='The themes did not load. Reload the page to try again.';return drawTheme()}
+  await loadEdhrec();
   if(!$('dtheme')||!rules)return;
   const found=themeMade.readTheme(text,creatureTypes()),{leads,code,colors}=themeLimits();
   themeSay=text&&!found.length?'Type what the deck is about, such as a creature type or something the cards do.':'';
@@ -1454,7 +1468,7 @@ function drawTheme(){
   if(theme.asked&&theme.key!==themeKey()){theme.text=theme.asked;startTheme();return}
   const{format,limited}=themeLimits(),have=new Set(seen.v.rows.filter(r=>r.part!=='Maybeboard').map(r=>oneName(r.name))),caps=cur==='DKK'?[5,20,50,150]:[1,3,10,25];
   const tile=(c,p,at)=>{const got=have.has(c.name);
-    return`<li><button class="face" ${c.face?`data-open="${esc(c.face.id)}"`:'disabled'} aria-label="Prices of ${esc(c.name)}"><span>${esc(c.name)}</span>${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy" width="488" height="680">`:''}</button><b>${esc(c.name)}</b><span>${c.price<Infinity?money(c.price):noPrice()} ${changerMark(c.name)}</span>${ownMark(c.name)}<button class="btn" ${c.version&&!p.lead?`data-addversion="${esc(c.version)}"`:`data-addcard="${esc(c.name)}"`}${p.lead?' data-part="Commander"':''} data-key="theme ${at} ${esc(c.name)}"${got?' disabled':''} aria-label="${got?'In the deck':p.lead?'Add as commander':'Add'}: ${esc(c.name)}">${got?'✓ In the deck':p.lead?'Add as commander':'Add'}</button></li>`};
+    return`<li><button class="face" ${c.face?`data-open="${esc(c.face.id)}"`:'disabled'} aria-label="Prices of ${esc(c.name)}"><span>${esc(c.name)}</span>${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy" width="488" height="680">`:''}</button><b>${esc(c.name)}</b><span>${c.price<Infinity?money(c.price):noPrice()} ${changerMark(c.name)}</span>${ownMark(c.name)}<button class="btn" ${c.version&&!p.lead?`data-addversion="${esc(c.version)}"`:`data-addcard="${esc(c.name)}"`}${p.lead?' data-part="Commander"':''} data-key="theme ${at} ${esc(c.name)}"${got?' disabled':''} aria-label="${got?'In the deck':p.lead?'Add as commander':'Add'}: ${esc(c.name)}">${got?'✓ In the deck':p.lead?'Add as commander':'Add'}</button>${p.lead&&E?`<a class="sub" href="${esc(E.commanderPage([{name:c.name}]))}" target="_blank" rel="noopener" aria-label="${esc(c.name)} on EDHREC">On EDHREC</a>`:''}</li>`};
   const section=(p,at)=>{
     const cards=themeCards(at),head=`<h3>${esc(p.title)}</h3>`;
     if(!p.done)return!theme.failed&&theme.parts.slice(0,at).every(x=>x.done)?`<section class="rec">${head}<p class="sub">Searching</p></section>`:'';
@@ -1467,6 +1481,7 @@ function drawTheme(){
 ${themeSay?`<p class="bad" role="alert">${esc(themeSay)}</p>`:''}
 ${theme.asked?`<div class="budfilts rtop">${pick('thememost','Highest price',[['','Any price'],...caps.map(n=>[String(n),'Up to '+money(n)])],themeMost)}${limited?`<label class="tick"><input type="checkbox" id="themefits"${themeFits?' checked':''}>${format?`Only cards that fit this ${esc(format.name)} deck`:"Only cards in this deck's colors"}</label>`:''}</div>
 <p class="sub" role="status">${none?`No cards found for ${esc(theme.asked)}. ${themeFits&&limited?'Untick “Only cards” above, or try':'Try'} other words${themeMost?' or any price':''}.`:`Theme: ${theme.found.map(t=>esc(t.name)).join(' + ')}. The cards played most in Commander come first.${guess.length?` The page has no list for ${esc(guess.join(' and '))}, so it looks for the word on the cards.`:''}`}</p>
+${edhrecLinks(theme.found.map(t=>t.name),true)}
 ${near?`<p class="sub">Did you mean <button class="pv" data-themego="${esc(near)}">${esc(near)}</button>?</p>`:''}
 ${theme.parts.map(section).join('')}${theme.failed?`<section class="rec"><p class="bad" role="alert">${esc(theme.failed)}</p><button class="btn" data-themeagain data-key="themeagain">Try again</button></section>`:''}`
 :`<p class="sub">Type a creature type, something the cards do, or a look, and combine them if you like. Or try one of these:</p><div class="ideas">${IDEAS.map(t=>`<button class="btn" type="button" data-themego="${t}">${t}</button>`).join('')}</div>`}
