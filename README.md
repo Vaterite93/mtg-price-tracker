@@ -214,6 +214,9 @@ and the Wizards of the Coast Fan Content Policy.
   document has a size limit. Lists and CSV files from Moxfield, ManaBox, Archidekt and Deckbox can be imported.
   **Price change since** picks how far back its price changes go, from 7 days to 3 years. The total only compares
   cards that have a price from then, and says how many when some don't.
+- **Wish list:** the cards a person wants to get, beside the collection. It is saved as `wish` in the same profile, so it is
+  just as private and the rules didn't change. It holds 1,000 different cards, each in one version. **Got it** moves a copy to the collection. It
+  is separate from the watch list on the Market page, which only follows prices and has no number of copies.
 - **Owned cards in decks:** the deck builder marks the cards that are in the collection, in the deck, the card search,
   recommendations, combos and cheaper swaps, and shows what the rest of the deck costs. Any version of a card counts, but not
   tokens or art cards. Copies are not reserved, so one Sol Ring counts in every deck. Cards without a price today can't be matched.
