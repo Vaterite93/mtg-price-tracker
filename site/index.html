@@ -327,12 +327,13 @@ a.btn{display:inline-grid;place-items:center;color:var(--ink);text-decoration:no
 :is(#collpage,#scanpage) label.filebtn{position:relative;display:inline-grid;place-items:center;color:var(--ink);font-size:16px;cursor:pointer;overflow:hidden}:is(#collpage,#scanpage) .filebtn input{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}.filebtn:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 #collform{display:grid;gap:12px;max-width:640px;margin:18px 0}#collpage textarea{width:100%;height:200px;padding:12px;line-height:1.5;resize:vertical}
 .mine{list-style:none;margin:8px 0 0;padding:0}.mine li{display:grid;grid-template-columns:52px 1fr auto 190px;gap:6px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.mine img,.mine .noart{display:block;width:52px;height:73px;border-radius:3px;background:var(--line)}.mine .pv{font-weight:650;font-size:17px;text-align:left;overflow-wrap:anywhere}.mine .cash{text-align:right}.mine .qty{margin:0}.mine select{width:100%;max-width:420px}
+.mine img,.mine .noart{display:block;width:52px;height:73px;border-radius:3px;background:var(--line)}.mine .pv{font-weight:650;font-size:17px;text-align:left;overflow-wrap:anywhere}.mine .cash{text-align:right}.mine .qty{margin:0}.mine select{width:100%;max-width:420px}.mine .acts{display:flex;gap:10px;align-items:center}.mine .got{display:block;font-size:14px}
+#collpage .wishadd{max-width:420px;margin-top:18px}#wishhits:not(:empty){margin-bottom:28px}
 .scancols{display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:20px 40px;align-items:start;margin-top:16px}.scancols h3{margin-top:0!important}
 #scanstage{position:relative;aspect-ratio:3/4;max-height:70dvh;margin-inline:auto;overflow:hidden;border-radius:8px;background:#24262d;color:#fff}#scanstage :is(video,svg){position:absolute;inset:0;width:100%;height:100%}#scanstage video{object-fit:cover}
 #scanframe{fill:none;stroke:#ffffffb0;stroke-width:3;stroke-dasharray:14 10}#scanhit{fill:#5fce9433;stroke:#5fce94;stroke-width:5;stroke-linejoin:round}#scanhint{position:absolute;inset:auto 0 50%;margin:0;text-align:center}.live #scanhint{display:none}
 #scansay{min-height:1.5em;margin:12px 0;font-weight:600}#scanpage .tick{display:flex;gap:8px;align-items:center;min-height:44px;font-size:16px;color:var(--ink);cursor:pointer}#scanpage .tick input{width:18px;height:18px;margin:0;padding:0;accent-color:var(--accent)}
-@media(max-width:800px){.scancols{grid-template-columns:1fr}#collpage .bar>div>*{flex:1 1 auto}.mine li{grid-template-columns:52px 1fr auto}.mine li>:first-child{grid-area:1/1}.mine li>div:nth-child(2){grid-area:1/2}.mine .cash{grid-area:1/3}.mine .qty{grid-area:2/2;justify-self:start}#colllist .cash .sub{white-space:nowrap}.mine .qty button{width:40px;height:40px}}
+@media(max-width:800px){.scancols{grid-template-columns:1fr}#collpage .bar>div>*{flex:1 1 auto}.mine li{grid-template-columns:52px 1fr auto}.mine li>:first-child{grid-area:1/1}.mine li>div:nth-child(2){grid-area:1/2}.mine .cash{grid-area:1/3}.mine li>:is(.qty,.acts){grid-area:2/2;justify-self:start}#colllist .cash .sub{white-space:nowrap}.mine .qty button{width:40px;height:40px}}
 dialog{width:min(960px,100vw - 24px);max-height:calc(100dvh - 24px);border:0;border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgb(30 5 12/.6)}
 .card{display:grid;grid-template-columns:240px 1fr;gap:28px;padding:28px}
@@ -351,7 +352,7 @@ dialog::backdrop{background:rgb(30 5 12/.6)}
 #who ul{list-style:none;margin:18px 0 0;padding:0}
 #who li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 #who li span{flex:1 1 150px;overflow-wrap:anywhere;font-weight:650}#who li .sub{font-weight:400}
-#dmine{align-items:center}#dlg .dacts{margin-top:14px}#dmine{display:flex;gap:10px}#dmine .qty button{height:42px;width:42px}#dmine .qty{margin:0}
+#dlg .dacts{margin-top:14px}:is(#dmine,#dwish){display:flex;align-items:center;gap:10px}:is(#dmine,#dwish):empty{display:none}:is(#dmine,#dwish) .qty button{height:42px;width:42px}:is(#dmine,#dwish) .qty{margin:0}
 .shops{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:20px 0}
 .shops div{border-top:4px solid var(--c);padding-top:8px}
 .shops b{display:block;font-size:24px;font-stretch:88%}
@@ -478,7 +479,7 @@ function follow(f,user){
         return;
       }
       tries=0;
-      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{},groups:snap.data().groups??[],cards:snap.data().cards??{},hidden:!!snap.data().hidden};
+      restoring=false;account={ref,uid:user.uid,name,email:user.email||'',watch:snap.data().watch??[],decks:snap.data().decks??{},groups:snap.data().groups??[],cards:snap.data().cards??{},wish:snap.data().wish??{},hidden:!!snap.data().hidden};
       if(!account.hidden&&!snap.metadata.fromCache)hideOwner(f);
       problem='';refreshWatch();ready();
     },e=>{
@@ -576,9 +577,9 @@ const decksHere=()=>Object.keys(localDecks()).length;
 function drawAccount(){
   const extra=newWatch().length,left=decksHere();
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(account.name)}</h2>
-<p class="sub">Signed in${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)}, ${count(Object.keys(decks).length,'deck')} and your collection are on every device where you sign in.</p>${unsaved?'<p class="bad" role="alert">This browser did not save your login, so you will be signed out when the page is refreshed. Allow this site to save data in the browser settings, or leave private browsing.</p>':''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
+<p class="sub">Signed in${account.email?` as ${esc(account.email)}`:''}. Your watch list of ${count(watch.size)}, ${count(Object.keys(decks).length,'deck')}, your collection and your wish list are on every device where you sign in.</p>${unsaved?'<p class="bad" role="alert">This browser did not save your login, so you will be signed out when the page is refreshed. Allow this site to save data in the browser settings, or leave private browsing.</p>':''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}
 ${byPassword()&&!signedIn.emailVerified&&removing!=='account'?`<p class="sub" role="status">${mailed||'Your email address is not confirmed yet. Open the link in the email we sent you.'}</p>${mailed?'':'<button class="btn" data-confirm>Send the email again</button>'}`:''}
-${removing==='account'?`<p>Delete your account on this site, with its watch list, decks and collection? Your public decks are removed too.${account.groups.length?' You also leave your playgroups, but the games you played stay there with your player name.':''}</p>${byPassword()?`<form id="eraseform"><label>Your password<input id="erasepass" type="password" required autocomplete="current-password"></label><button class="btn">Delete</button><button type="button" class="btn" data-keep>Keep</button></form>`:'<button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>'}`:
+${removing==='account'?`<p>Delete your account on this site, with its watch list, decks, collection and wish list? Your public decks are removed too.${account.groups.length?' You also leave your playgroups, but the games you played stay there with your player name.':''}</p>${byPassword()?`<form id="eraseform"><label>Your password<input id="erasepass" type="password" required autocomplete="current-password"></label><button class="btn">Delete</button><button type="button" class="btn" data-keep>Keep</button></form>`:'<button class="btn" data-erase>Delete</button><button class="btn" data-keep>Keep</button>'}`:
 `${extra?`<button class="btn" data-bring>Add ${count(extra)} saved on this device</button>`:''}${left?`<button class="btn" data-move>Move ${count(left,'deck')} from this browser to your account</button>`:''}<button class="btn" data-out>Sign out</button><button class="btn" data-ask="account">Delete account</button>`}</div>`;
 }
 function mailForm(){
@@ -596,7 +597,7 @@ function drawPeople(){
   if(signedIn)return $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${esc(signedIn.displayName||signedIn.email||'My profile')}</h2><p class="bad" role="alert">${problem||UNREACHED}</p><button class="btn" data-out>Sign out</button></div>`;
   const has=people.list.length;
   $('who').innerHTML=`<button class="close" aria-label="Close">×</button><div class="in"><h2 id="whoname">${login?'Your profile':has?'Profiles':'Create a profile'}</h2>
-${login?`<p class="sub">Sign in to use your watch list and decks on all your devices, and to keep a collection.</p><button class="btn main" data-in>Sign in with Google</button><p class="or">or with your email</p>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}${login?mailForm():''}${login&&mail!=='in'?'</div>':`
+${login?`<p class="sub">Sign in to use your watch list and decks on all your devices, and to keep a collection and a wish list.</p><button class="btn main" data-in>Sign in with Google</button><p class="or">or with your email</p>`:''}${problem?`<p class="bad" role="alert">${problem}</p>`:''}${login?mailForm():''}${login&&mail!=='in'?'</div>':`
 ${login?'<h3>Without signing in</h3>':''}
 <p class="sub">Each profile has its own watch list and decks. Profiles are saved in this browser on this device, with no password.</p>
 ${has?`<ul>${people.list.map(p=>{const id=esc(p.id);return removing===p.id?`<li><span>Delete ${esc(p.name)} with its watch list of ${count(p.watch.length)} and ${count(Object.keys(p.decks??{}).length,'deck')}?</span><button class="btn" data-gone="${id}">Delete</button><button class="btn" data-keep>Keep</button></li>`:
@@ -720,7 +721,7 @@ async function loadOlder(){
   catch{olderFailed=true;olderNote='The older prices did not load. Reload the page to try again.'}
   loadOlder.busy=false;
   list();
-  if(place==='#collection')drawCollection();
+  if(onCollection())drawCollection();
 }
 async function getHistory(name){
   let r=await fetch(`data/h/${name}.json.gz`);
@@ -739,7 +740,7 @@ async function open(id){
   if(!c){if(dlg.open)dlg.close();return}
   const img=/^[0-9a-f-]{36}$/.test(c.sf)?`<div><img alt="${esc(c.name)}" src="https://cards.scryfall.io/normal/front/${c.sf[0]}/${c.sf[1]}/${c.sf}.jpg"></div>`:'';
   dlg.innerHTML=`<button class="close" aria-label="Close">×</button><div class="card ${img?'':'noimg'}">${img}<div><h2 id="dname">${esc(c.name)}</h2><span class="sub">${esc(c.setName)} #${esc(c.num)}, ${[...verNames(c),FIN[c.fin]].join(', ').toLowerCase()}${c.rar?', '+esc(c.rar):''}</span>
-<div class="dacts"><button class="btn" id="dstar" data-star="${esc(c.id)}"></button><div id="dmine"></div></div>
+<div class="dacts"><button class="btn" id="dstar" data-star="${esc(c.id)}"></button><div id="dmine"></div><div id="dwish"></div></div>
 <div class="oracle" id="dtext"><p class="sub">Loading card text</p></div>
 <div class="shops">${SHOPS.map(([k,n],i)=>inCard(i)?`<div style="--c:var(--${k})">${n}<b>${money(c.v[i])}</b>${lowAt(i)?`<span class="sub">Cheapest listing. The ${USUAL[k]} is ${money(conv(c.raw[i],SHOPS[i][2]))}</span>`:''}<span id="u-${k}"></span></div>`:'').join('')}</div>
 <div class="ranges">${[30,90,180,365,730,1095].map(r=>[r,SPAN[r]]).map(([r,n])=>`<button class="btn" data-range="${r}" aria-pressed="${r===range}">${n}</button>`).join('')}</div>
@@ -1113,7 +1114,7 @@ ${foundProblem?`<p class="bad" role="alert">${foundProblem}</p>`:''}${found?.len
 }
 function showPage(){
   const box=/^#box/.test(place),game=onGames(),budget=onBudget(),coll=onCollection(),rule=onRules(),deck=!!place&&!box&&!game&&!budget&&!coll&&!rule;
-  $('deckpage').hidden=!deck;$('budgetpage').hidden=!budget;$('gamepage').hidden=!game;$('collpage').hidden=place!=='#collection';$('scanpage').hidden=place!=='#scan';$('boxpage').hidden=!box;$('rulespage').hidden=!rule;$('cardpage').hidden=$('q').hidden=!!place;
+  $('deckpage').hidden=!deck;$('budgetpage').hidden=!budget;$('gamepage').hidden=!game;$('collpage').hidden=!/^#(collection|wishlist)$/.test(place);$('scanpage').hidden=place!=='#scan';$('boxpage').hidden=!box;$('rulespage').hidden=!rule;$('cardpage').hidden=$('q').hidden=!!place;
   for(const[id,here]of[['tocards',!place],['todecks',deck],['tocoll',coll],['tobudget',budget],['togames',game],['toboxes',box],['torules',rule]])$(id).toggleAttribute('aria-current',here);
   if(deck||game||coll)drawDecks();if(box)drawBoxes();if(budget)drawBudget();if(rule)drawRules();
 }
@@ -2310,12 +2311,15 @@ $('boxpage').onchange=e=>{
 // ---- The collection: which printings the signed-in person owns, as {card id: copies} in their profile. The
 // Firestore rules let nobody else read a profile. It takes an account, because what is saved in the browser
 // can be seen by anyone who uses it.
-const onCollection=()=>/^#(collection|scan)$/.test(place);
+const onCollection=()=>/^#(collection|wishlist|scan)$/.test(place);
+// The wish list is the same for the cards the person wants to get, as "wish" in their profile.
+const onWishes=()=>place==='#wishlist';
+const MAXWISH=1000;
 const MAXOWN=10000;    // a Firestore document holds 1 MB and 40,000 index entries, and each printing takes two
 const SORTS={worth:'Most valuable',name:'Name',n:'Most copies',up:'Biggest rise',down:'Biggest fall'};
-let C=null,collFailed=false,byId=null,collFind='',collSet='',collSort=store.get('collsort','worth'),collSpan=SPAN[store.get('collspan',30)]?+store.get('collspan',30):30,collShown=60,importing=false,importText='',collSay='',collBack=null;    // C: collection.js
+let C=null,collFailed=false,byId=null,collFind='',collSet='',collSort=store.get('collsort','worth'),collSpan=SPAN[store.get('collspan',30)]?+store.get('collspan',30):30,collShown=60,importing=false,importText='',collSay='',collBack=null;    // C: collection.js. collBack: what Undo does, as [changes to the collection, changes to the wish list]
 const cardById=id=>(byId??=new Map(cards.map(c=>[c.id,c]))).get(id);
-const owned=id=>Math.max(0,account?.cards[id]??0);
+const owned=id=>Math.max(0,account?.cards[id]??0),wished=id=>Math.max(0,account?.wish[id]??0);
 // The same by name, for decks: {n: copies of any version, all: [{c, n}]}. Tokens, art cards and other printings that
 // can't be played as the card are left out.
 let ownNames=null,ownFrom=null;    // ownFrom: the cards that ownNames was made from
@@ -2342,33 +2346,39 @@ function countOwned(rows){
     r.got=Math.min(r.qty,(ownedAs(r.name)?.n??0)-gone);used.set(key,gone+r.got);
   }
 }
-const collTabs=()=>`<div class="tabs"><a href="#collection"${place==='#collection'?' aria-current="page"':''}>My collection</a><a href="#scan"${place==='#scan'?' aria-current="page"':''}>Scan cards</a></div>`;
-// changes: [[card id, how many more or fewer]]. Returns what went wrong, or nothing.
-async function changeOwned(changes){
+const collTabs=()=>`<div class="tabs"><a href="#collection"${place==='#collection'?' aria-current="page"':''}>My collection</a><a href="#wishlist"${onWishes()?' aria-current="page"':''}>Wish list</a><a href="#scan"${place==='#scan'?' aria-current="page"':''}>Scan cards</a></div>`;
+// own and wish: [[card id, how many more or fewer]]. Returns what went wrong, or nothing.
+async function changeOwned(own,wish=[]){
   await joining;
-  if(!account)return'Sign in to save cards in your collection.';
-  const f=await fire,sum=new Map();
-  for(const[id,n]of changes)sum.set(id,(sum.get(id)??0)+n);
-  const fresh=[...sum].filter(([id,n])=>n>0&&!owned(id)).length;
-  if(fresh&&Object.keys(account.cards).length+fresh>MAXOWN)return`A collection can hold ${MAXOWN.toLocaleString('en-US')} different cards, and this would be more.`;
-  // Counting up and down lets two devices add cards at once. Firestore takes 500 of those at a time.
-  const all=[...sum],ref=account.ref;
-  for(let i=0;i<all.length;i+=400)f.updateDoc(ref,Object.fromEntries(all.slice(i,i+400).map(([id,n])=>['cards.'+id,owned(id)+n>0?f.increment(n):f.deleteField()]))).catch(lost);
+  if(!account)return'Sign in to save cards in your collection or wish list.';
+  const f=await fire,all=[];
+  for(const[changes,field,has,most,what]of[[own,'cards',owned,MAXOWN,'collection'],[wish,'wish',wished,MAXWISH,'wish list']]){
+    const sum=new Map();
+    for(const[id,n]of changes)sum.set(id,(sum.get(id)??0)+n);
+    const fresh=[...sum].filter(([id,n])=>n>0&&!has(id)).length;
+    if(fresh&&Object.keys(account[field]).length+fresh>most)return`A ${what} can hold ${most.toLocaleString('en-US')} different cards, and this would be more.`;
+    // Counting up and down lets two devices add cards at once.
+    for(const[id,n]of sum)all.push([`${field}.${id}`,has(id)+n>0?f.increment(n):f.deleteField()]);
+  }
+  // Firestore takes 500 of those at a time.
+  const ref=account.ref;
+  for(let i=0;i<all.length;i+=400)f.updateDoc(ref,Object.fromEntries(all.slice(i,i+400))).catch(lost);
 }
 function leaveCollection(){
-  collShown=60;collSay='';collBack=null;importing=false;importText='';collFind=collSet='';
+  collShown=60;collSay='';collBack=null;importing=false;importText='';collFind=collSet=wishFind='';wishPick.clear();
   if(place!=='#scan')stopCamera();
 }
-function ownedRows(){
+function ownedRows(of=account.cards){
   const rows=[];let gone=0;
-  for(const[id,n]of Object.entries(account.cards)){const c=cardById(id);if(n>0)c?rows.push({c,n}):gone++}
+  for(const[id,n]of Object.entries(of)){const c=cardById(id);if(n>0)c?rows.push({c,n}):gone++}
   return{rows,gone};
 }
 function drawCollection(){
-  $('collpage').hidden=place!=='#collection';$('scanpage').hidden=place!=='#scan';
+  $('collpage').hidden=!/^#(collection|wishlist)$/.test(place);$('scanpage').hidden=place!=='#scan';
   if(place==='#scan')return drawScan();
   if(!C&&!collFailed)import('./collection.js').then(m=>{C=m;drawDecks()},e=>{console.error(e);collFailed=true;drawDecks()});
   if(collSpan>30&&data&&account&&!older&&!olderFailed)loadOlder();
+  if(onWishes())return redraw('collpage',drawWishes);
   redraw('collpage',()=>{
     const say=t=>`${collTabs()}<h2>My collection</h2><p class="empty" role="status">${t}</p>`;
     if(!data)return say(failed?'The prices did not load. Reload the page to try again.':'Loading prices');
@@ -2393,17 +2403,50 @@ function collMove(t){
   if(t.change==null)return collSpan>30&&!older?olderNote:`No prices from ${SPAN[collSpan]} ago`;
   return`${pct(t.change)} over ${SPAN[collSpan]}${t.compared<t.copies?`, counting the ${count(t.compared)} with a price from then`:''}`;
 }
-function collList(rows=ownedRows().rows){
+// ---- The wish list, on the same page as the collection.
+let wishFind='';const wishPick=new Map();    // wishPick: the version chosen for a name in the search
+function drawWishes(){
+  const say=t=>`${collTabs()}<h2>Wish list</h2><p class="empty" role="status">${t}</p>`;
+  if(!data)return say(failed?'The prices did not load. Reload the page to try again.':'Loading prices');
+  if(login===false)return say('This site has no login, so it can\'t save a wish list.');
+  if(restoring||login==null)return say('Getting your account.');
+  if(!account)return`${collTabs()}<h2>Wish list</h2>${signedIn?`<p class="bad" role="alert">${UNREACHED}</p>`:'<p>Keep a list of the cards you want to get and see what they cost today. Your wish list is saved in your account, and nobody else can see it.</p><p><button class="btn main" data-signin>Sign in</button></p>'}`;
+  if(!C)return say(collFailed?'The wish list did not load. Reload the page to try again.':'Loading your wish list');
+  const{rows,gone}=ownedRows(account.wish),t=C.worth(rows,changeOver(collSpan)),sets=[...new Map(rows.map(r=>[r.c.set,r.c.setName]))].sort((a,b)=>collate(a[1],b[1]));
+  if(collSet&&!sets.some(([k])=>k===collSet))collSet='';
+  return`${collTabs()}<div class="bar"><h2>Wish list</h2><div>${shopPick()+pick('collcur','Currency',['USD','EUR','DKK'].map(c=>[c,c]),cur)}</div></div>
+<p class="sub">The cards you want to get. Only you can see your wish list.</p>
+<label class="wishadd">Add a card<input id="wishfind" type="search" autocomplete="off" placeholder="Card name" value="${esc(wishFind)}"></label>
+<div id="wishhits">${wishHits()}</div>
+${collSay?`<div class="note calm" role="status">${collSay}${collBack?' <button class="btn" data-back>Undo</button>':''}</div>`:''}
+${gone?`<p class="sub">${count(gone)} on your wish list ${gone===1?'has':'have'} no price at any shop today, so ${gone===1?'it is':'they are'} not shown. ${gone===1?'It is':'They are'} still saved.</p>`:''}
+${rows.length?`<div class="totals"><div style="--c:var(--ink)">${on.every(Boolean)?'Cheapest shop for each card':'Cheapest ticked shop'}<b>${money(t.best)}</b><span class="sub">${count(t.copies)}${t.unpriced?`, ${t.unpriced.toLocaleString('en-US')} without a price`:''}</span><span class="sub">${collMove(t)}</span></div>${SHOPS.map(([k,n],i)=>on[i]?`<div style="--c:var(--${k})">${n}<b>${money(t.shops[i].total)}</b><span class="sub">${t.shops[i].missing?`${count(t.shops[i].missing)} without a price`:'All cards'}</span></div>`:'').join('')}</div>
+<div class="dtools"><label class="dfind">Find on your wish list<input id="collfind" type="search" autocomplete="off" value="${esc(collFind)}"></label>${pick('collset','Set',[['','All sets'],...sets],collSet)}${pick('collspan','Price change since',Object.entries(SPAN).map(([k,n])=>[k,n+' ago']),String(collSpan))}${pick('collsort','Sort by',Object.entries(SORTS),collSort)}</div>
+<div id="colllist">${collList(rows)}</div>`:gone?'':'<p class="empty">Your wish list is empty. Search for a card above, or open any card and press Add to wish list.</p>'}`;
+}
+// The cards that match what is typed, each in its cheapest version until another one is chosen.
+function wishHits(){
+  const q=fold(wishFind);if(q.length<2)return'';
+  if(!names)indexNames();
+  const at=k=>k.startsWith(q)?0:k.includes(' '+q)?1:k.includes(q)?2:3;
+  // Cards with many printings come first, because those are mostly the well-known ones.
+  const hits=[...names].map(([key,all])=>({key,all,at:at(key)})).filter(h=>h.at<3&&h.all.some(c=>!c.replica)).sort((a,b)=>(b.key===q)-(a.key===q)||a.at-b.at||b.all.length-a.all.length||collate(a.key,b.key)).slice(0,6);
+  return hits.length?`<ul class="mine">${hits.map(({key,all})=>{
+    const real=all.filter(c=>!c.replica).sort(byPrice),c=real.find(c=>c.id===wishPick.get(key))??real[0],n=wished(c.id);
+    return`<li>${smallPic(c)}<div><button class="pv" data-open="${esc(c.id)}">${esc(c.name)}</button><label class="sub">Version, cheapest first<select data-wishver="${esc(key)}" data-key="wishver ${esc(key)}">${real.map(x=>`<option value="${esc(x.id)}"${x===c?' selected':''}>${esc(version(x))}, ${money(x.lo)}</option>`).join('')}</select></label></div><div class="acts"><button class="btn" data-wish="${esc(c.id)}" data-by1="1" data-key="wishadd ${esc(key)}" aria-label="Add ${esc(c.name)} to wish list">Add</button></div><div class="cash"><b>${money(c.lo)}</b>${n?`<span class="sub">${n.toLocaleString('en-US')} on your list</span>`:''}</div></li>`}).join('')}</ul>`:'<p class="empty">No card has this name.</p>';
+}
+function collList(rows=ownedRows(onWishes()?account.wish:account.cards).rows){
+  const wish=onWishes();
   const chg=changeOver(collSpan);
   const words=plain(collFind).split(/\s+/).filter(Boolean),hits=rows.filter(({c})=>(!collSet||c.set===collSet)&&words.every(w=>c.text.includes(w)));
   const total=r=>r.c.lo<Infinity?r.c.lo*r.n:null,by={worth:total,n:r=>r.n,up:r=>chg(r.c),down:r=>chg(r.c)==null?null:-chg(r.c)}[collSort];
   hits.sort((a,b)=>{const x=by?.(a),y=by?.(b);return(x==null?y==null?0:1:y==null?-1:y-x)||collate(a.c.name,b.c.name)||collate(a.c.id,b.c.id)});
-  if(!hits.length)return'<p class="empty">No cards in your collection match.</p>';
-  return`<p class="sub" role="status">${count(hits.length,'different card')}, ${money(hits.reduce((s,r)=>s+(total(r)??0),0))}</p><ul class="mine">${hits.slice(0,collShown).map(({c,n})=>`<li>${smallPic(c)}<div><button class="pv" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(version(c))}</span></div>${stepper(c,n,'own')}<div class="cash"><b>${money(total({c,n}))}</b><span class="sub">${n>1?money(c.lo)+' each, ':''}${pct(chg(c))}</span></div></li>`).join('')}</ul>${hits.length>collShown?'<button class="btn more" data-morecoll>Show 60 more</button>':''}`;
+  if(!hits.length)return`<p class="empty">No cards ${wish?'on your wish list':'in your collection'} match.</p>`;
+  return`<p class="sub" role="status">${count(hits.length,'different card')}, ${money(hits.reduce((s,r)=>s+(total(r)??0),0))}</p><ul class="mine">${hits.slice(0,collShown).map(({c,n})=>`<li>${smallPic(c)}<div><button class="pv" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="sub">${esc(version(c))}</span>${wish&&owned(c.id)?`<span class="got">✓ You own ${owned(c.id)}</span>`:''}</div>${wish?`<div class="acts">${stepper(c,n,'wish')}<button class="btn" data-gotit="${esc(c.id)}" data-key="got ${esc(c.id)}" aria-label="Got ${n>1?'one ':''}${esc(c.name)}, move it to my collection">Got ${n>1?'one':'it'}</button></div>`:stepper(c,n,'own')}<div class="cash"><b>${money(total({c,n}))}</b><span class="sub">${n>1?money(c.lo)+' each, ':''}${pct(chg(c))}</span></div></li>`).join('')}</ul>${hits.length>collShown?'<button class="btn more" data-morecoll>Show 60 more</button>':''}`;
 }
 const stepper=(c,n,what)=>`<span class="qty"><button data-${what}="${esc(c.id)}" data-by1="-1" data-key="${what}- ${esc(c.id)}" aria-label="${n>1?'One less':'Remove'} ${esc(c.name)}">${n>1?'−':'×'}</button><span>${n}</span><button data-${what}="${esc(c.id)}" data-by1="1" data-key="${what}+ ${esc(c.id)}" aria-label="One more ${esc(c.name)}">+</button></span>`;
-async function tellOwned(changes,text,back){
-  const wrong=await changeOwned(changes);
+async function tellOwned(own,wish,text,back){
+  const wrong=await changeOwned(own,wish);
   collSay=esc(wrong||text);collBack=wrong?null:back;
   drawDecks();
 }
@@ -2428,7 +2471,7 @@ function importCards(text){
   if(!add.length){collSay=`No cards were found in that list.${bad.length?` The first line was “${esc(bad[0].slice(0,80))}”.`:''}`;collBack=null;return drawDecks()}
   const n=add.reduce((s,[,q])=>s+q,0);
   importing=false;importText='';
-  tellOwned(add,`Added ${count(n)}.${loose?` ${count(loose)} had no exact version in the list, so the cheapest one was used.`:''}${bad.length?` ${count(bad.length,'line')} could not be read: ${bad.slice(0,5).join('; ')}${bad.length>5?' and more':''}.`:''}`,add.map(([id,q])=>[id,-q]));
+  tellOwned(add,[],`Added ${count(n)}.${loose?` ${count(loose)} had no exact version in the list, so the cheapest one was used.`:''}${bad.length?` ${count(bad.length,'line')} could not be read: ${bad.slice(0,5).join('; ')}${bad.length>5?' and more':''}.`:''}`,[add.map(([id,q])=>[id,-q]),[]]);
 }
 function downloadCards(){
   const rows=ownedRows().rows.sort((a,b)=>collate(a.c.name,b.c.name)),a=document.createElement('a');
@@ -2442,19 +2485,29 @@ $('collpage').onclick=e=>{
   else if('signin' in d)$('me').click();
   else if(d.own){
     const c=cardById(d.own),last=+d.by1<0&&owned(c.id)===1;
-    tellOwned([[c.id,+d.by1]],last?`Removed ${c.name}.`:'',last?[[c.id,1]]:null);
+    tellOwned([[c.id,+d.by1]],[],last?`Removed ${c.name}.`:'',last?[[[c.id,1]],[]]:null);
   }
-  else if('back' in d){const back=collBack;collBack=null;tellOwned(back,'Undone.',null)}
+  else if(d.wish){
+    const c=cardById(d.wish),last=+d.by1<0&&wished(c.id)===1;
+    tellOwned([],[[c.id,+d.by1]],last?`Removed ${c.name}.`:'',last?[[],[[c.id,1]]]:null);
+  }
+  else if(d.gotit){
+    const c=cardById(d.gotit);
+    tellOwned([[c.id,1]],[[c.id,-1]],`Moved ${c.name} to your collection.`,[[[c.id,-1]],[[c.id,1]]]);
+  }
+  else if('back' in d){const back=collBack;collBack=null;tellOwned(...back,'Undone.',null)}
   else if('import' in d){importing=!importing;drawCollection();$('colltext')?.focus()}
   else if('csv' in d)downloadCards();
   else if('morecoll' in d){const n=collShown;collShown+=60;redraw('colllist',collList);$('colllist').querySelectorAll('[data-open]')[n]?.focus()}
 };
 $('collpage').oninput=e=>{
   if(e.target.id==='collfind'){collFind=e.target.value;collShown=60;redraw('colllist',collList)}
+  if(e.target.id==='wishfind'){wishFind=e.target.value;redraw('wishhits',wishHits)}
   if(e.target.id==='colltext')importText=e.target.value;
 };
 $('collpage').onchange=async e=>{
   const{id,value,files}=e.target;
+  if(e.target.dataset.wishver){wishPick.set(e.target.dataset.wishver,value);redraw('wishhits',wishHits)}
   if(id==='collset'){collSet=value;collShown=60;drawCollection()}
   if(id==='collsort'){collSort=value;store.set('collsort',value);collShown=60;drawCollection()}
   if(id==='collspan'){collSpan=+value;store.set('collspan',collSpan);collShown=60;drawCollection()}
@@ -2462,17 +2515,20 @@ $('collpage').onchange=async e=>{
   if(id==='collfile'&&files[0])importCards(await files[0].text());
 };
 $('collpage').onsubmit=e=>{e.preventDefault();importCards($('colltext').value)};
-// How many of a card the person owns, in the window of the card.
+// How many of a card the person owns and wants, in the window of the card.
 function drawMine(){
   const box=$('dmine'),c=nearCard;if(!box||!c)return;
   const n=owned(c.id);
   redraw('dmine',()=>n?`<span>In your collection</span>${stepper(c,n,'own')}`:login===false?'':'<button class="btn" data-addown data-key="own+">Add to collection</button>');
+  const w=wished(c.id);
+  redraw('dwish',()=>w?`<span>On your wish list</span>${stepper(c,w,'wish')}`:login===false?'':'<button class="btn" data-key="wish+">Add to wish list</button>');
 }
 $('dlg').addEventListener('click',async e=>{
-  const b=e.target.closest('#dmine button');if(!b)return;
+  const b=e.target.closest('#dmine button,#dwish button');if(!b)return;
   if(!account){await joining;if(!account)return $('me').click()}
-  const wrong=await changeOwned([[nearCard.id,+(b.dataset.by1??1)]]);
-  if(wrong)$('dmine').textContent=wrong;else drawMine();
+  const box=b.closest('#dwish')?'dwish':'dmine',change=[[nearCard.id,+(b.dataset.by1??1)]];
+  const wrong=await(box==='dwish'?changeOwned([],change):changeOwned(change));
+  if(wrong)$(box).textContent=wrong;else drawMine();
 });
 
 // ---- The scanner. The camera picture is compared with data/scan.bin in scan-worker.js, on this device.
@@ -2942,7 +2998,7 @@ async function drawRules(){
 
 const route=()=>{const m=location.hash.match(/^#c-([0-9a-f]{12}-[nfe])$/);if(m)return open(m[1]);
   if($('dlg').open)$('dlg').close();
-  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|collection|scan|join-\w+-\w+|budget(-.+)?|rules(-\w+)?)$/.test(location.hash)?location.hash:'';
+  const to=/^#(deck(s|-\w+)|public(decks|-\w+)|box(es|-\w+)|games|collection|wishlist|scan|join-\w+-\w+|budget(-.+)?|rules(-\w+)?)$/.test(location.hash)?location.hash:'';
   let opened=false;
   if(to!==place){place=to;boxShown=100;leaveDeck();leaveGames();leaveCollection();resetFinder();resetBudget();found=null;foundProblem='';scrollTo(0,0);dropUntouched();opened=true}
   reprice();showPage();openPending();
