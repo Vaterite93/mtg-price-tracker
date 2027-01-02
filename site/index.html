@@ -1165,7 +1165,7 @@ async function newDeck(text){
   return id;
 }
 function leaveDeck(){
-  dropping=false;shareProblem='';past=[];future=[];
+  dropping=false;shareProblem='';wishSay='';wishBack=null;past=[];future=[];
   if($('deckdlg').open)$('deckdlg').close();
 }
 // Called when another page is opened.
@@ -1256,8 +1256,13 @@ function drawHead(){
     const need=v.rows.filter(r=>r.part!=='Maybeboard'&&!r.free),all=need.reduce((t,r)=>t+r.qty,0),got=need.reduce((t,r)=>t+r.got,0),rest=need.filter(r=>r.got<r.qty),known=rest.filter(r=>r.card.lo<Infinity);
     return all?`<span><span class="got">✓</span> You own <b>${got}</b> of ${count(all)}${known.length?`, the rest cost ${known.length<rest.length?'at least ':''}<b>${money(known.reduce((t,r)=>t+r.card.lo*(r.qty-r.got),0))}</b>`:''}</span>`:'';
   };
+  const wishButton=()=>{
+    if(!account)return'';
+    const{n,listed}=missingCards(v);
+    return n?`<button class="btn" data-wishdeck data-key="wishdeck">Add ${count(n,'missing card')} to wish list</button>`:listed?'<a class="btn" href="#wishlist" data-key="wishdeck">Missing cards are on your wish list</a>':'';
+  };
   const about=`${shareProblem?`<p class="bad" role="alert">${shareProblem}</p>`:''}${!own?'<p class="sub">Public deck. Only the person who made it can change it.</p>':deck.share?`<p class="sub">Anyone can view this deck under <a href="#publicdecks">Public decks</a> or with <a href="${esc(link)}">its link</a>. Your name is not shown. <button class="btn" data-copy="${esc(link)}">Copy link</button></p>`:
-    account?'<p class="sub">Only you can see this deck.</p>':login&&!restoring&&!signedIn?'<p class="sub">Sign in to see which of these cards are in your collection, or to make this deck public.</p>':''}`;
+    account?'<p class="sub">Only you can see this deck.</p>':login&&!restoring&&!signedIn?'<p class="sub">Sign in to see which of these cards are in your collection, to put the missing ones on a wish list, or to make this deck public.</p>':''}`;
   const legal=!state?'':state.errors.length?`<details id="dissues" class="issues"><summary>${count(state.errors.length,'problem')} in ${esc(shared)}</summary><ul>${state.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></details>`:
     state.left||v.bad.length?'':`<span class="fine">✓ Legal in ${esc(shared)}</span>`;
   const size=state&&(state.exact||state.left)?`<b>${state.main}</b> of ${state.target} cards`:`<b>${v.n}</b> ${v.n===1?'card':'cards'}`;
@@ -1268,7 +1273,7 @@ function drawHead(){
 ${lowNote()}
 ${drawAlerts()}
 ${meta.notes?`<p class="notes">${esc(meta.notes)}</p>`:''}
-<div class="dacts">${own?`<button class="btn" data-undo${past.length?'':' disabled'}>Undo</button><button class="btn" data-redo${future.length?'':' disabled'}>Redo</button><button class="btn" data-edit>Edit as text</button><button class="btn" data-notes>${meta.notes?'Edit':'Add'} description</button><button class="btn" data-newtag>New tag</button>`:''}<button class="btn" data-export>Export</button><button class="btn" data-clone>${own?'Make a copy':'Copy to my decks'}</button>${!own?'':dropping?'<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>':'<button class="btn" data-askdrop>Delete</button>'}</div>${about}`;
+<div class="dacts">${own?`<button class="btn" data-undo${past.length?'':' disabled'}>Undo</button><button class="btn" data-redo${future.length?'':' disabled'}>Redo</button><button class="btn" data-edit>Edit as text</button><button class="btn" data-notes>${meta.notes?'Edit':'Add'} description</button><button class="btn" data-newtag>New tag</button>${wishButton()}`:''}<button class="btn" data-export>Export</button><button class="btn" data-clone>${own?'Make a copy':'Copy to my decks'}</button>${!own?'':dropping?'<button class="btn main" data-drop>Delete this deck</button><button class="btn" data-keepdeck>Keep it</button>':'<button class="btn" data-askdrop>Delete</button>'}</div>${own&&wishSay?`<div class="note calm" role="status">${wishSay}${wishBack?' <a href="#wishlist">See wish list</a> <button class="btn" data-unwish aria-label="Undo adding to wish list">Undo</button>':''}</div>`:''}${about}`;
 }
 // ---- What a deck has that others at the table want to know: banned cards, Game Changers and infinite combos.
 const byName=rows=>[...new Map(rows.map(r=>[r.card.name,r])).values()];
@@ -1931,6 +1936,8 @@ $('deckpage').onclick=e=>{
   else if('hidenews' in d)$('dnews').innerHTML='';
   else if('undo' in d)undo();
   else if('redo' in d)redoDeck();
+  else if('wishdeck' in d)wishMissing();
+  else if('unwish' in d)wishMissing(wishBack);
   else if('newtag' in d)openTag('');
   else if(d.edittag)openTag(d.edittag);
   else if('edit' in d)openText();
@@ -2322,20 +2329,22 @@ const cardById=id=>(byId??=new Map(cards.map(c=>[c.id,c]))).get(id);
 const owned=id=>Math.max(0,account?.cards[id]??0),wished=id=>Math.max(0,account?.wish[id]??0);
 // The same by name, for decks: {n: copies of any version, all: [{c, n}]}. Tokens, art cards and other printings that
 // can't be played as the card are left out.
-let ownNames=null,ownFrom=null;    // ownFrom: the cards that ownNames was made from
-const ownKey=name=>fold(oneName(name));
-function ownedAs(name){
-  if(!account||!markOwned)return null;
-  if(ownFrom!==account.cards){
-    ownNames=new Map();ownFrom=account.cards;
-    for(const{c,n}of ownedRows().rows){
-      if(!c.rar||REPLICA.test(c.setName))continue;
-      const key=ownKey(c.name),had=ownNames.get(key);
-      if(had){had.n+=n;had.all.push({c,n})}else ownNames.set(key,{n,all:[{c,n}]});
+const heldNames={};    // for "cards" and "wish": the names, and the cards they were made from
+const ownKey=name=>fold(oneName(name)),unplayable=c=>!c.rar||REPLICA.test(c.setName);
+function heldAs(name,field){
+  if(!account)return null;
+  const from=account[field];
+  if(heldNames[field]?.from!==from){
+    const names=new Map();heldNames[field]={from,names};
+    for(const{c,n}of ownedRows(from).rows){
+      if(unplayable(c))continue;
+      const key=ownKey(c.name),had=names.get(key);
+      if(had){had.n+=n;had.all.push({c,n})}else names.set(key,{n,all:[{c,n}]});
     }
   }
-  return ownNames.get(ownKey(name))??null;
+  return heldNames[field].names.get(ownKey(name))??null;
 }
+const ownedAs=name=>markOwned?heldAs(name,'cards'):null;
 const ownNote=name=>{const has=ownedAs(name);return has?`✓ You own ${has.n}`:''};
 const ownMark=name=>ownNote(name)&&`<span class="got">${ownNote(name)}</span>`;
 // How many copies on each line of a deck the person owns. A card on two lines shares its copies, and the maybeboard comes last.
@@ -2345,6 +2354,33 @@ function countOwned(rows){
     const key=ownKey(r.name),gone=used.get(key)??0;
     r.got=Math.min(r.qty,(ownedAs(r.name)?.n??0)-gone);used.set(key,gone+r.got);
   }
+}
+// What a deck still needs: {add: [[card id, copies]] to put on the wish list, n: how many copies that is, listed: how many
+// are on it already}. Any version counts, in the collection and on the wish list. It is the same when "Mark cards I own" is off.
+function missingCards(v){
+  const left=new Map(),add=[];let n=0,listed=0;
+  for(const r of counted(v)){
+    if(r.free)continue;
+    const key=ownKey(r.name);
+    if(!left.has(key))left.set(key,{own:heldAs(r.name,'cards')?.n??0,wish:(heldAs(r.name,'wish')?.n??0)+(unplayable(r.card)?wished(r.card.id):0)});
+    const has=left.get(key),own=Math.min(r.qty,has.own),wish=Math.min(r.qty-own,has.wish),need=r.qty-own-wish;
+    has.own-=own;has.wish-=wish;listed+=wish;
+    if(need){add.push([r.card.id,need]);n+=need}
+  }
+  return{add,n,listed};
+}
+let wishSay='',wishBack=null,wishFrom=null;    // about the open deck. wishBack: what Undo does to the wish list. wishFrom: the account before the last press
+async function wishMissing(back){
+  await joining;
+  if(!account||wishFrom===account)return;    // a second press, before the first one is in the account
+  wishFrom=account;
+  const{v}=seen,at=place,{add,n,listed}=missingCards(v),changes=back??add;
+  const wrong=await changeOwned([],changes).catch(e=>{console.error(e);return'Your account could not be reached, so nothing was added. Try again in a moment.'});
+  if(wrong)wishFrom=null;
+  if(place!==at)return;
+  wishSay=wrong?esc(wrong):back?'Undone.':`Added ${count(n)} to your wish list.${listed?` ${count(listed)} ${listed===1?'was':'were'} already on it.`:''}${v.free?' Basic lands are left out.':''}${v.bad.length?` ${count(v.bad.length,'line')} of the deck ${v.bad.length===1?'was':'were'} not found and left out.`:''}`;
+  wishBack=wrong||back?null:add.map(([id,n])=>[id,-n]);
+  drawDecks();
 }
 const collTabs=()=>`<div class="tabs"><a href="#collection"${place==='#collection'?' aria-current="page"':''}>My collection</a><a href="#wishlist"${onWishes()?' aria-current="page"':''}>Wish list</a><a href="#scan"${place==='#scan'?' aria-current="page"':''}>Scan cards</a></div>`;
 // own and wish: [[card id, how many more or fewer]]. Returns what went wrong, or nothing.

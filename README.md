@@ -216,7 +216,9 @@ and the Wizards of the Coast Fan Content Policy.
   cards that have a price from then, and says how many when some don't.
 - **Wish list:** the cards a person wants to get, beside the collection. It is saved as `wish` in the same profile, so it is
   just as private and the rules didn't change. It holds 1,000 different cards, each in one version. **Got it** moves a copy to the collection. It
-  is separate from the watch list on the Market page, which only follows prices and has no number of copies.
+  is separate from the watch list on the Market page, which only follows prices and has no number of copies. A button on each of a
+  person's own decks adds the cards they are missing: any version in the collection or already on the list counts, the maybeboard
+  doesn't, and basic lands follow "Leave out basic lands". Like in the deck, copies are not reserved, so two decks that miss the same card add it once.
 - **Owned cards in decks:** the deck builder marks the cards that are in the collection, in the deck, the card search,
   recommendations, combos and cheaper swaps, and shows what the rest of the deck costs. Any version of a card counts, but not
   tokens or art cards. Copies are not reserved, so one Sol Ring counts in every deck. Cards without a price today can't be matched.
